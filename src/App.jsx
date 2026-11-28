@@ -18,6 +18,7 @@ const CollectionDetailPage = lazy(() =>
 )
 const ProfilePage = lazy(() => import('@/routes/app/ProfilePage'))
 const MessagesPage = lazy(() => import('@/routes/app/MessagesPage'))
+const NotificationsPage = lazy(() => import('@/routes/app/NotificationsPage'))
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="collections/:id" element={<CollectionDetailPage />} />
           <Route path="me" element={<ProfilePage />} />
           <Route path="u/:username" element={<ProfilePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="messages/:id" element={<MessagesPage />} />
         </Route>

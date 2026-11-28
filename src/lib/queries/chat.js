@@ -39,41 +39,55 @@ export function useConversations() {
         byConv.get(m.conversation_id).push(m)
       }
 
-      return convs.map((c) => {
-        const mine = c.members.find((m) => m.user_id === user.id)
-        const others = c.members.filter((m) => m.user_id !== user.id)
-        const list = byConv.get(c.id) ?? []
-        let lastMessage = list[0] ?? null
-        // Nom de l'expéditeur du dernier message (pour l'aperçu des groupes)
-        if (lastMessage) {
-          const senderName =
-            lastMessage.sender_id === user.id
-              ? 'Vous'
-              : c.members
-                  .find((m) => m.user_id === lastMessage.sender_id)
-                  ?.user?.full_name?.split(' ')[0] ||
-                c.members.find((m) => m.user_id === lastMessage.sender_id)?.user
-                  ?.username ||
-                'Quelqu’un'
-          lastMessage = { ...lastMessage, senderName }
-        }
-        const lastRead = mine ? new Date(mine.last_read_at) : new Date(0)
-        const unread = list.filter(
-          (m) => m.sender_id !== user.id && new Date(m.created_at) > lastRead,
-        ).length
+      return convs
+        .map((c) => {
+          const mine = c.members.find((m) => m.user_id === user.id)
+          const others = c.members.filter((m) => m.user_id !== user.id)
+          // Profils réellement résolus (un membre retiré ou un compte supprimé
+          // laisse un user_id sans profil joint → à ignorer).
+          const otherProfiles = others.map((m) => m.user).filter(Boolean)
+          const list = byConv.get(c.id) ?? []
+          let lastMessage = list[0] ?? null
+          // Nom de l'expéditeur du dernier message (pour l'aperçu des groupes)
+          if (lastMessage) {
+            const senderName =
+              lastMessage.sender_id === user.id
+                ? 'Vous'
+                : c.members
+                    .find((m) => m.user_id === lastMessage.sender_id)
+                    ?.user?.full_name?.split(' ')[0] ||
+                  c.members.find((m) => m.user_id === lastMessage.sender_id)?.user
+                    ?.username ||
+                  'Quelqu’un'
+            lastMessage = { ...lastMessage, senderName }
+          }
 
-        return {
-          ...c,
-          otherMembers: others.map((m) => m.user),
-          // nom d'affichage : titre du groupe, ou l'autre membre en DM
-          displayName: c.is_group
-            ? c.title || 'Groupe'
-            : others[0]?.user?.full_name ||
-              `@${others[0]?.user?.username ?? 'inconnu'}`,
-          lastMessage,
-          unread,
-        }
-      })
+          // DM fantôme : plus aucun interlocuteur valide et aucun message →
+          // on le retire de la liste (ex. conversation abandonnée / compte supprimé).
+          if (!c.is_group && otherProfiles.length === 0 && !lastMessage) {
+            return null
+          }
+
+          const lastRead = mine ? new Date(mine.last_read_at) : new Date(0)
+          const unread = list.filter(
+            (m) => m.sender_id !== user.id && new Date(m.created_at) > lastRead,
+          ).length
+
+          return {
+            ...c,
+            otherMembers: otherProfiles,
+            // nom d'affichage : titre du groupe, ou l'autre membre en DM
+            displayName: c.is_group
+              ? c.title || 'Groupe'
+              : otherProfiles[0]?.full_name ||
+                (otherProfiles[0]?.username
+                  ? `@${otherProfiles[0].username}`
+                  : 'Compte supprimé'),
+            lastMessage,
+            unread,
+          }
+        })
+        .filter(Boolean)
     },
   })
 }

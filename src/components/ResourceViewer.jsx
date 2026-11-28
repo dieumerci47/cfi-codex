@@ -33,7 +33,7 @@ export function ResourceViewer({ resource, open, onOpenChange }) {
   )
 }
 
-function ResourceBody({ resource }) {
+export function ResourceBody({ resource }) {
   if (resource.kind === 'note') {
     return (
       <article className="prose-codex px-6 py-6">

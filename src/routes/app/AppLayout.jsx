@@ -1,15 +1,26 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
+import {
+  Bell,
   Compass,
-  Home,
+  House,
+  Library,
   LogOut,
-  Plus,
-  FolderTree,
   MessageCircle,
   MessageSquareHeart,
+  Plus,
+  Search,
+  Share2,
   Trash2,
   User as UserIcon,
+  ChevronUp,
+  ChevronRight,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -17,9 +28,8 @@ import { friendlyError } from '@/lib/errors'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useMyProfile, useDeleteMyAccount } from '@/lib/queries/profile'
 import { useConfirm } from '@/components/ConfirmProvider'
-import { Logo, LogoMark } from '@/components/brand/Logo'
+import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,96 +38,220 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useChatRealtime, useTotalUnread } from '@/lib/queries/chat'
-import { useNotificationsRealtime } from '@/lib/queries/notifications'
+import {
+  useNotificationsRealtime,
+  useUnreadNotifCount,
+} from '@/lib/queries/notifications'
 import { useStatusesRealtime } from '@/lib/queries/statuses'
 import { useMyFollowing } from '@/lib/queries/social'
 import { useCollectionsUnseen } from '@/lib/queries/collections'
-import { NotificationsBell } from '@/components/social/NotificationsBell'
 import { FeedbackDialog } from '@/components/social/FeedbackDialog'
-import { UserAvatar } from '@/components/social/UserAvatar'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
 
 const NAV = [
-  { to: '/app', label: 'Feed', icon: Home, end: true },
+  { to: '/app', label: 'Feed', icon: House, end: true },
   { to: '/app/explore', label: 'Explorer', icon: Compass },
-  { to: '/app/collections', label: 'Cours', icon: FolderTree },
+  { to: '/app/collections', label: 'Bibliothèque', icon: Library, badge: 'course' },
+  { to: '/app/messages', label: 'Messages', icon: MessageCircle, badge: 'messages' },
+  { to: '/app/notifications', label: 'Notifications', icon: Bell, badge: 'notifs' },
   { to: '/app/me', label: 'Profil', icon: UserIcon },
 ]
+
+function initials(profile) {
+  const base = profile?.full_name || profile?.username || '?'
+  return base
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('')
+}
+
+function screenTitle(pathname) {
+  if (pathname === '/app') return 'Feed'
+  if (pathname.startsWith('/app/explore')) return 'Explorer'
+  if (pathname.startsWith('/app/collections')) return 'Bibliothèque'
+  if (pathname.startsWith('/app/messages')) return 'Messages'
+  if (pathname.startsWith('/app/notifications')) return 'Notifications'
+  if (pathname.startsWith('/app/me') || pathname.startsWith('/app/u/'))
+    return 'Profil'
+  return 'Cirasphère'
+}
 
 export default function AppLayout() {
   useChatRealtime() // abonnement live au chat (badge + fils)
   useNotificationsRealtime() // abonnement live aux notifications (cloche)
   useStatusesRealtime() // abonnement live aux statuts (ajout/suppression)
   useMyFollowing() // préchauffe « qui je suis » → boutons Suivre sans flash
+
+  const { pathname } = useLocation()
   const { data: unseenCollections } = useCollectionsUnseen()
+  const unreadMessages = useTotalUnread()
+  const unreadNotifs = useUnreadNotifCount()
   const hasCourseUpdates = (unseenCollections?.size ?? 0) > 0
 
+  const badges = {
+    course: hasCourseUpdates ? 'dot' : 0,
+    messages: unreadMessages,
+    notifs: unreadNotifs,
+  }
+
+  // Un fil de conversation ouvert masque l'en-tête et la barre mobile.
+  const inThread = /^\/app\/messages\/.+/.test(pathname)
+
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
-      {/* Sidebar desktop */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border bg-card/40 px-4 py-5 lg:flex">
-        <Logo />
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      {/* ---- Sidebar desktop ---- */}
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-4 border-r border-border bg-card/30 px-3 py-5 lg:flex">
+        <Link to="/app" className="flex items-center gap-2 px-2">
+          <LogoMark className="size-7" />
+          <span className="font-display text-[19px] font-semibold tracking-tight">
+            Cirasphère
+          </span>
+        </Link>
 
-        <nav className="mt-8 flex flex-1 flex-col gap-1">
+        <SphereCard />
+
+        <nav className="flex flex-1 flex-col gap-0.5">
           {NAV.map((item) => (
-            <SideLink
-              key={item.to}
-              {...item}
-              dot={item.to === '/app/collections' && hasCourseUpdates}
-            />
+            <SideLink key={item.to} {...item} badgeValue={badges[item.badge]} />
           ))}
-
-          <Button asChild className="mt-4 justify-start gap-2 glow-primary">
-            <Link to="/app/collections">
-              <Plus className="size-4" /> Nouvelle collection
-            </Link>
-          </Button>
         </nav>
 
-        <SidebarProfile />
+        <div className="flex flex-col gap-2">
+          <Link
+            to="/app?compose=1"
+            className="flex h-11 items-center justify-center gap-2 rounded-[14px] bg-primary font-semibold text-primary-foreground glow-primary transition-opacity hover:opacity-90"
+          >
+            <Share2 className="size-4" /> Partager
+          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle className="size-9 rounded-xl border border-border" />
+            <AccountMenu variant="bar" />
+          </div>
+        </div>
       </aside>
 
-      {/* Colonne principale */}
+      {/* ---- Colonne principale ---- */}
       <div className="flex min-h-dvh flex-col">
-        {/* Barre du haut (toutes tailles) — accès Messages en haut à droite */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/80 px-4 py-2.5 backdrop-blur">
-          {/* Gauche : nom (mobile) + bascule de thème */}
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-2 lg:hidden">
-              <LogoMark className="size-7" />
-              <span className="font-display text-lg font-semibold">Cirasphère</span>
+        {/* En-tête mobile */}
+        {!inThread && (
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
+            <span className="font-display text-xl font-semibold tracking-tight">
+              {screenTitle(pathname)}
             </span>
-            <ThemeToggle />
-          </div>
-          {/* Droite : notifications, messages, menu profil */}
-          <div className="flex items-center gap-1">
-            <NotificationsBell />
-            <MessagesButton />
-            <ProfileMenu />
-          </div>
-        </header>
+            <div className="flex items-center gap-0.5">
+              <ThemeToggle className="size-11" />
+              <NavLink
+                to="/app/explore"
+                aria-label="Rechercher"
+                className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground"
+              >
+                <Search className="size-5" />
+              </NavLink>
+              <IconLink to="/app/notifications" label="Notifications" badge={unreadNotifs}>
+                <Bell className="size-5" />
+              </IconLink>
+              <IconLink to="/app/messages" label="Messages" badge={unreadMessages}>
+                <MessageCircle className="size-5" />
+              </IconLink>
+            </div>
+          </header>
+        )}
 
-        <main className="flex-1 pb-24 lg:pb-10">
+        <main className="flex-1 pb-28 lg:pb-10">
           <Outlet />
         </main>
       </div>
 
-      {/* Bottom nav mobile */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-border bg-background/90 px-2 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur lg:hidden">
-        {NAV.map((item) => (
+      {/* ---- Barre du bas flottante (mobile) ---- */}
+      {!inThread && (
+        <nav className="fixed inset-x-3 bottom-3 z-40 flex h-[62px] items-center justify-around rounded-3xl border border-border bg-popover px-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,.6)] backdrop-blur-md lg:hidden">
+          <BottomLink to="/app" label="Feed" icon={House} end />
+          <BottomLink to="/app/explore" label="Explorer" icon={Compass} />
+          <Link
+            to="/app?compose=1"
+            aria-label="Partager"
+            className="flex size-[46px] items-center justify-center rounded-2xl bg-primary text-primary-foreground glow-primary"
+          >
+            <Plus className="size-6" />
+          </Link>
           <BottomLink
-            key={item.to}
-            {...item}
-            dot={item.to === '/app/collections' && hasCourseUpdates}
+            to="/app/collections"
+            label="Cours"
+            icon={Library}
+            dot={hasCourseUpdates}
           />
-        ))}
-      </nav>
+          <BottomLink to="/app/me" label="Profil" icon={UserIcon} />
+        </nav>
+      )}
     </div>
   )
 }
 
-/** Menu compte (header) : cercle avatar → nom, email, profil, déconnexion. */
-function ProfileMenu() {
+/** Carte « Ta sphère » (sidebar) → profil. */
+function SphereCard() {
+  const { data: profile } = useMyProfile()
+  const cells = Array.from({ length: 28 }, (_, i) => (i * 37) % 97 / 97)
+
+  return (
+    <Link
+      to="/app/me"
+      className="rounded-2xl border border-input p-3 transition-colors hover:border-primary-line"
+      style={{
+        background:
+          'linear-gradient(160deg, var(--primary-soft), var(--card) 72%)',
+      }}
+    >
+      <div className="flex items-center gap-2.5">
+        {profile?.avatar_url ? (
+          <img
+            src={profile.avatar_url}
+            alt=""
+            className="size-[38px] rounded-full object-cover"
+          />
+        ) : (
+          <span className="inline-flex size-[38px] items-center justify-center rounded-full bg-primary font-meta text-sm font-semibold text-primary-foreground">
+            {initials(profile)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="flex items-center gap-1 truncate text-sm font-semibold">
+            Ta sphère
+            <VerifiedBadge verified={profile?.is_verified} />
+          </p>
+          <p className="truncate font-meta text-xs text-muted-foreground">
+            @{profile?.username || '…'}
+          </p>
+        </div>
+      </div>
+
+      {/* mini-heatmap décorative 14×2 */}
+      <div
+        className="mt-3 grid gap-[3px]"
+        style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}
+      >
+        {cells.map((v, i) => (
+          <span
+            key={i}
+            className="aspect-square rounded-[2px]"
+            style={{
+              background: `color-mix(in srgb, var(--primary) ${Math.round(
+                12 + v * 70,
+              )}%, var(--card-2))`,
+            }}
+          />
+        ))}
+      </div>
+
+      <p className="mt-2 font-meta text-[11px] text-muted-foreground-2">
+        {profile?.promo ? `${profile.promo} · ton espace` : 'ton espace perso'}
+      </p>
+    </Link>
+  )
+}
+
+/** Menu « Compte » : profil, avis, déconnexion, suppression. */
+function AccountMenu({ variant = 'bar' }) {
   const { user, signOut } = useAuth()
   const { data: profile } = useMyProfile()
   const navigate = useNavigate()
@@ -152,43 +286,101 @@ function ProfileMenu() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="ml-1 rounded-full outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            'inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            variant === 'bar'
+              ? 'h-9 flex-1 justify-between gap-2 rounded-xl border border-border px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
+              : 'size-11 justify-center rounded-xl',
+          )}
           aria-label="Mon compte"
         >
-          <UserAvatar profile={profile} className="size-8" />
+          {variant === 'bar' ? (
+            <>
+              <span className="truncate">Compte</span>
+              <ChevronUp className="size-4 shrink-0" />
+            </>
+          ) : profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt=""
+              className="size-8 rounded-full object-cover"
+            />
+          ) : (
+            <span className="inline-flex size-8 items-center justify-center rounded-full bg-primary font-meta text-xs font-semibold text-primary-foreground">
+              {initials(profile)}
+            </span>
+          )}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          <div className="flex items-center gap-3 px-2 py-2">
-            <UserAvatar profile={profile} className="size-10" />
-            <div className="min-w-0">
-              <p className="flex items-center gap-1 truncate text-sm font-medium">
-                {profile?.full_name || profile?.username || 'Mon compte'}
-                <VerifiedBadge verified={profile?.is_verified} />
-              </p>
-              <p className="truncate font-meta text-xs text-muted-foreground">
-                {user?.email}
-              </p>
-            </div>
-          </div>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link to="/app/me">
-              <UserIcon className="size-4" /> Mon profil
+        <DropdownMenuContent
+          align="end"
+          sideOffset={8}
+          className="w-72 rounded-[18px] p-1.5"
+        >
+          {/* Carte profil (→ mon profil) */}
+          <DropdownMenuItem
+            asChild
+            className="mb-1 rounded-[14px] bg-card-2 p-2.5 focus:bg-secondary"
+          >
+            <Link to="/app/me" className="flex items-center gap-3">
+              <span className="shrink-0">
+                {profile?.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt=""
+                    className="size-10 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-primary font-meta text-sm font-semibold text-primary-foreground">
+                    {initials(profile)}
+                  </span>
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1 truncate text-sm font-semibold">
+                  <span className="truncate">
+                    {profile?.full_name || profile?.username || 'Mon compte'}
+                  </span>
+                  <VerifiedBadge verified={profile?.is_verified} className="shrink-0" />
+                </p>
+                <p className="truncate font-meta text-xs text-muted-foreground-2">
+                  {profile?.username ? `@${profile.username}` : user?.email}
+                </p>
+              </div>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground-2" />
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setFeedbackOpen(true)}>
-            <MessageSquareHeart className="size-4" /> Donner mon avis
+
+          <DropdownMenuItem
+            onClick={() => setFeedbackOpen(true)}
+            className="gap-2.5 rounded-[12px] py-2"
+          >
+            <span className="inline-flex size-7 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+              <MessageSquareHeart className="size-4" />
+            </span>
+            Donner mon avis
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleSignOut}>
-            <LogOut className="size-4" /> Se déconnecter
+          <DropdownMenuItem
+            onClick={handleSignOut}
+            className="gap-2.5 rounded-[12px] py-2"
+          >
+            <span className="inline-flex size-7 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+              <LogOut className="size-4" />
+            </span>
+            Se déconnecter
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
+
+          <DropdownMenuSeparator className="my-1.5" />
+
           <DropdownMenuItem
             variant="destructive"
             onClick={handleDeleteAccount}
             disabled={deleteAccount.isPending}
+            className="gap-2.5 rounded-[12px] py-2"
           >
-            <Trash2 className="size-4" /> Supprimer mon compte
+            <span className="inline-flex size-7 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+              <Trash2 className="size-4" />
+            </span>
+            Supprimer mon compte
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -198,79 +390,60 @@ function ProfileMenu() {
   )
 }
 
-/** Mini-carte profil en bas de la sidebar desktop (avatar + nom + email). */
-function SidebarProfile() {
-  const { user } = useAuth()
-  const { data: profile } = useMyProfile()
-  return (
-    <Link
-      to="/app/me"
-      className="flex items-center gap-3 rounded-lg border-t border-border px-1 pt-4 transition-colors hover:text-primary"
-    >
-      <UserAvatar profile={profile} className="size-9" />
-      <div className="min-w-0">
-        <p className="flex items-center gap-1 truncate text-sm font-medium">
-          {profile?.full_name || profile?.username || 'Mon compte'}
-          <VerifiedBadge verified={profile?.is_verified} />
-        </p>
-        <p className="truncate font-meta text-xs text-muted-foreground">
-          {user?.email}
-        </p>
-      </div>
-    </Link>
-  )
-}
-
-function MessagesButton() {
-  const unread = useTotalUnread()
+/** Bouton icône de l'en-tête mobile avec pastille braise. */
+function IconLink({ to, label, badge = 0, children }) {
   return (
     <NavLink
-      to="/app/messages"
-      className={({ isActive }) =>
-        cn(
-          'relative inline-flex size-9 items-center justify-center rounded-md transition-colors',
-          isActive
-            ? 'bg-primary/12 text-primary'
-            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-        )
-      }
-      aria-label="Messages"
+      to={to}
+      aria-label={label}
+      className="relative inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground"
     >
-      <MessageCircle className="size-5" />
-      {unread > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-ember px-1 font-meta text-[10px] font-semibold text-ember-foreground">
-          {unread > 9 ? '9+' : unread}
+      {children}
+      {badge > 0 && (
+        <span className="absolute right-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-ember px-1 font-meta text-[10px] font-semibold text-ember-foreground">
+          {badge > 9 ? '9+' : badge}
         </span>
       )}
     </NavLink>
   )
 }
 
-function SideLink({ to, label, icon: Icon, end, dot }) {
+/** Lien de la sidebar desktop. */
+function SideLink({ to, label, icon: Icon, end, badgeValue }) {
   return (
     <NavLink
       to={to}
       end={end}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+          'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
           isActive
-            ? 'bg-primary/12 text-primary'
-            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+            ? 'bg-accent text-foreground'
+            : 'text-muted-foreground hover:bg-card-2 hover:text-foreground',
         )
       }
     >
-      <span className="relative">
-        <Icon className="size-5" />
-        {dot && (
-          <span className="absolute -right-1 -top-1 size-2 rounded-full bg-ember ring-2 ring-card" />
-        )}
-      </span>
-      {label}
+      {({ isActive }) => (
+        <>
+          <span className="relative">
+            <Icon className={cn('size-5', isActive && 'text-primary')} />
+            {badgeValue === 'dot' && (
+              <span className="absolute -right-1 -top-1 size-2 rounded-full bg-ember ring-2 ring-card" />
+            )}
+          </span>
+          <span className="flex-1">{label}</span>
+          {typeof badgeValue === 'number' && badgeValue > 0 && (
+            <span className="flex min-w-5 items-center justify-center rounded-full bg-ember px-1.5 font-meta text-[11px] font-semibold text-ember-foreground">
+              {badgeValue > 9 ? '9+' : badgeValue}
+            </span>
+          )}
+        </>
+      )}
     </NavLink>
   )
 }
 
+/** Lien de la barre du bas mobile. */
 function BottomLink({ to, label, icon: Icon, end, dot }) {
   return (
     <NavLink
@@ -278,7 +451,7 @@ function BottomLink({ to, label, icon: Icon, end, dot }) {
       end={end}
       className={({ isActive }) =>
         cn(
-          'flex min-w-16 flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors',
+          'flex min-w-14 flex-col items-center gap-1 rounded-xl px-2 py-1 text-[10px] font-semibold transition-colors',
           isActive ? 'text-primary' : 'text-muted-foreground',
         )
       }
@@ -286,7 +459,7 @@ function BottomLink({ to, label, icon: Icon, end, dot }) {
       <span className="relative">
         <Icon className="size-5" />
         {dot && (
-          <span className="absolute -right-1 -top-1 size-2 rounded-full bg-ember ring-2 ring-background" />
+          <span className="absolute -right-1 -top-1 size-2 rounded-full bg-ember ring-2 ring-popover" />
         )}
       </span>
       {label}

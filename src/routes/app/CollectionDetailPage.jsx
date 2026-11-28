@@ -22,13 +22,15 @@ import {
   Users,
   Settings2,
   Eye,
-  UserPlus,
   Shield,
   Star,
   Sparkles,
   Download,
-  X,
+  Share2,
+  ChevronLeft,
 } from 'lucide-react'
+import { formatDistanceToNow } from 'date-fns'
+import { fr } from 'date-fns/locale'
 import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
@@ -54,7 +56,8 @@ import {
   useResourceSeen,
   useMarkResourcesSeen,
 } from '@/lib/queries/collections'
-import { ResourceViewer } from '@/components/ResourceViewer'
+import { ResourceBody } from '@/components/ResourceViewer'
+import { coverColor } from '@/lib/cover'
 import { useConfirm } from '@/components/ConfirmProvider'
 import { downloadResource, downloadTreeZip } from '@/lib/download'
 import { CollectionDetailSkeleton } from '@/components/skeletons'
@@ -376,67 +379,140 @@ export default function CollectionDetailPage() {
     }
   }
 
+  const headerCode =
+    collection.subject?.code || collection.title.slice(0, 6).toUpperCase()
+  const headerColor = coverColor(collection.id)
+  const fileCount = (resources ?? []).filter((r) => r.kind === 'file').length
+
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link to="/app/collections">
-          <ArrowLeft className="size-4" /> Mes cours
+    <div className="relative mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      {/* Bandeau teinté de la couleur matière */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-52"
+        style={{
+          background: `linear-gradient(180deg, color-mix(in srgb, ${headerColor} 20%, var(--background)), var(--background) 72%)`,
+        }}
+      />
+      <div className="flex items-center gap-1.5 font-meta text-sm text-muted-foreground">
+        <Link
+          to="/app/collections"
+          className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" /> Bibliothèque
         </Link>
-      </Button>
+        <span className="text-muted-foreground-2">/</span>
+        <span className="uppercase tracking-wide text-foreground">
+          {headerCode}
+        </span>
+      </div>
 
       {/* En-tête collection — bascule en champs éditables en place */}
       <div className="mt-3 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           {editingMeta ? (
-            <div className="space-y-3">
-              <input
-                value={metaTitle}
-                onChange={(e) => setMetaTitle(e.target.value)}
-                maxLength={80}
-                placeholder="Titre de la collection"
-                aria-label="Titre de la collection"
-                className="w-full rounded-none border-0 border-b border-border bg-transparent pb-1 text-2xl font-semibold outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary"
-              />
-              <Textarea
-                value={metaDesc}
-                onChange={(e) => setMetaDesc(e.target.value)}
-                rows={2}
-                maxLength={280}
-                placeholder="Description (optionnel)"
-                aria-label="Description"
-              />
-              <div className="grid max-w-md grid-cols-2 gap-3">
-                <select
-                  value={metaSubject}
-                  onChange={(e) => setMetaSubject(e.target.value)}
-                  aria-label="Matière"
-                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <div className="rounded-[22px] border border-border bg-card p-5 sm:p-6">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <Settings2 className="size-4.5" />
+                </span>
+                <div>
+                  <h2 className="font-display text-xl font-semibold leading-none">
+                    Modifier le cours
+                  </h2>
+                  <p className="mt-1 font-meta text-xs text-muted-foreground-2">
+                    titre, description, matière et portée
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                <EditField label="Titre">
+                  <input
+                    value={metaTitle}
+                    onChange={(e) => setMetaTitle(e.target.value)}
+                    maxLength={80}
+                    placeholder="Titre du cours"
+                    aria-label="Titre du cours"
+                    className="mt-0.5 w-full bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground-2"
+                  />
+                </EditField>
+
+                <EditField label="Description">
+                  <textarea
+                    value={metaDesc}
+                    onChange={(e) => setMetaDesc(e.target.value)}
+                    rows={2}
+                    maxLength={280}
+                    placeholder="De quoi parle ce cours ? (optionnel)"
+                    aria-label="Description"
+                    className="mt-0.5 w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground-2"
+                  />
+                </EditField>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <EditField label="Matière">
+                    <select
+                      value={metaSubject}
+                      onChange={(e) => setMetaSubject(e.target.value)}
+                      aria-label="Matière"
+                      className="mt-0.5 -ml-0.5 w-full bg-transparent text-sm outline-none"
+                    >
+                      <option value="">Aucune</option>
+                      {subjects?.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </EditField>
+                  <EditField label="Portée">
+                    <select
+                      value={metaVisibility}
+                      onChange={(e) => setMetaVisibility(e.target.value)}
+                      aria-label="Portée"
+                      className="mt-0.5 -ml-0.5 w-full bg-transparent text-sm outline-none"
+                    >
+                      <option value="public">Public · toute l’école</option>
+                      <option value="private">Privé · membres</option>
+                    </select>
+                  </EditField>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => setEditingMeta(false)}
+                  disabled={updateCollection.isPending}
                 >
-                  <option value="">Matière —</option>
-                  {subjects?.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={metaVisibility}
-                  onChange={(e) => setMetaVisibility(e.target.value)}
-                  aria-label="Portée"
-                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  Annuler
+                </Button>
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  onClick={saveMeta}
+                  disabled={updateCollection.isPending || !metaTitle.trim()}
                 >
-                  <option value="public">Public (toute l’école)</option>
-                  <option value="private">Privé (membres uniquement)</option>
-                </select>
+                  {updateCollection.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Check className="size-4" /> Enregistrer
+                    </>
+                  )}
+                </Button>
               </div>
 
               {isOwner && (
-                <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+                <div className="mt-5 flex items-center justify-between gap-3 rounded-[14px] border border-destructive/30 bg-destructive/5 px-4 py-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-destructive">
-                      Supprimer la collection
+                    <p className="text-sm font-semibold text-destructive">
+                      Supprimer le cours
                     </p>
-                    <p className="font-meta text-xs text-muted-foreground">
+                    <p className="font-meta text-xs text-muted-foreground-2">
                       Efface définitivement ce cours et tous ses dossiers,
                       fichiers et notes.
                     </p>
@@ -444,9 +520,9 @@ export default function CollectionDetailPage() {
                   <Button
                     variant="destructive"
                     size="sm"
+                    className="shrink-0 rounded-full"
                     onClick={handleDeleteCollection}
                     disabled={deleteCollection.isPending}
-                    className="shrink-0"
                   >
                     {deleteCollection.isPending ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -460,90 +536,100 @@ export default function CollectionDetailPage() {
               )}
             </div>
           ) : (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold">{collection.title}</h1>
-                <RoleBadge role={role} />
-              </div>
-              {collection.description && (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {collection.description}
-                </p>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2 font-meta text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  {collection.visibility === 'private' ? (
+            <div className="grid grid-cols-[84px_1fr] gap-4 sm:grid-cols-[104px_1fr]">
+              <MiniBook code={headerCode} color={headerColor} />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 font-meta text-xs text-secondary-foreground">
+                    {collection.visibility === 'private' ? (
+                      <>
+                        <Lock className="size-3" /> privé
+                      </>
+                    ) : (
+                      <>
+                        <Globe className="size-3" /> public
+                      </>
+                    )}
+                  </span>
+                  <RolePill role={isOwner ? 'owner' : role} />
+                </div>
+                <h1 className="mt-2 text-3xl font-semibold leading-[1.05] sm:text-5xl">
+                  {collection.title}
+                </h1>
+                {collection.description && (
+                  <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+                    {collection.description}
+                  </p>
+                )}
+                <div className="mt-3 flex flex-wrap items-center gap-2 font-meta text-xs text-muted-foreground">
+                  {collection.owner && (
+                    <span className="inline-flex size-6 items-center justify-center overflow-hidden rounded-full bg-primary-soft text-[10px] font-semibold text-primary">
+                      {collection.owner.avatar_url ? (
+                        <img
+                          src={collection.owner.avatar_url}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        (collection.owner.full_name || collection.owner.username || '?')
+                          .slice(0, 2)
+                          .toUpperCase()
+                      )}
+                    </span>
+                  )}
+                  {collection.owner?.username && (
+                    <span>@{collection.owner.username}</span>
+                  )}
+                  <span>
+                    · {fileCount} fichier{fileCount > 1 ? 's' : ''}
+                  </span>
+                  <span>
+                    · maj{' '}
+                    {formatDistanceToNow(new Date(collection.updated_at), {
+                      addSuffix: true,
+                      locale: fr,
+                    })}
+                  </span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <StarButton collection={collection} />
+                  <MembersDialog collection={collection} isOwner={isOwner} />
+                  {isOwner ? (
                     <>
-                      <Lock className="size-3.5" /> privé
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => navigate(`/app?compose=1&share=${id}`)}
+                      >
+                        <Share2 className="size-4" /> Partager dans le feed
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={startEditMeta}
+                      >
+                        <Settings2 className="size-4" /> Modifier
+                      </Button>
                     </>
                   ) : (
-                    <>
-                      <Globe className="size-3.5" /> public
-                    </>
+                    <FollowCollectionButton
+                      collectionId={id}
+                      isFollowing={role === 'follower'}
+                      canEdit={canEdit}
+                    />
                   )}
-                </span>
-                {collection.subject?.code && (
-                  <span className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
-                    {collection.subject.code}
-                  </span>
-                )}
-                {collection.owner?.username && (
-                  <span>· @{collection.owner.username}</span>
-                )}
+                  <CollectionDownloadButton
+                    title={collection.title}
+                    resources={resources ?? []}
+                  />
+                </div>
               </div>
-            </>
+            </div>
           )}
         </div>
 
-        {/* Actions selon le rôle */}
-        <div className="flex shrink-0 items-center gap-2">
-          {editingMeta ? (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setEditingMeta(false)}
-                disabled={updateCollection.isPending}
-              >
-                Annuler
-              </Button>
-              <Button
-                size="sm"
-                onClick={saveMeta}
-                disabled={updateCollection.isPending || !metaTitle.trim()}
-              >
-                {updateCollection.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <>
-                    <Check className="size-4" /> Enregistrer
-                  </>
-                )}
-              </Button>
-            </>
-          ) : (
-            <>
-              <StarButton collection={collection} />
-              <CollectionDownloadButton
-                title={collection.title}
-                resources={resources ?? []}
-              />
-              {isOwner && (
-                <Button size="sm" variant="outline" onClick={startEditMeta}>
-                  <Settings2 className="size-4" /> Modifier
-                </Button>
-              )}
-              <MembersDialog collection={collection} isOwner={isOwner} />
-              {!isOwner && (
-                <FollowCollectionButton
-                  collectionId={id}
-                  isFollowing={role === 'follower'}
-                  canEdit={canEdit}
-                />
-              )}
-            </>
-          )}
-        </div>
       </div>
 
       {/* Barre d'outils (propriétaire + éditeurs) */}
@@ -590,8 +676,11 @@ export default function CollectionDetailPage() {
         </div>
       )}
 
-      {/* Fil d'ariane */}
-      <div className="mt-6 flex flex-wrap items-center gap-1 font-meta text-sm">
+      <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,360px)_1fr] lg:items-start lg:gap-4">
+        {/* Colonne explorateur */}
+        <div className={cn('min-w-0', viewing && 'hidden lg:block')}>
+      {/* Fil d'ariane dossiers */}
+      <div className="flex flex-wrap items-center gap-1 font-meta text-sm">
         <button
           onClick={() => setFolderId(null)}
           className="rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -628,9 +717,9 @@ export default function CollectionDetailPage() {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         className={cn(
-          'relative mt-3 min-h-32 overflow-hidden rounded-xl border bg-card/40 transition-colors',
+          'relative mt-3 min-h-32 overflow-hidden rounded-2xl border bg-card transition-colors',
           isDragging
-            ? 'border-primary border-dashed bg-primary/5'
+            ? 'border-primary border-dashed bg-primary-soft'
             : 'border-border',
         )}
       >
@@ -670,7 +759,8 @@ export default function CollectionDetailPage() {
             <li
               key={item.id}
               className={cn(
-                'group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent/60',
+                'group flex items-center gap-3 px-4 py-2.5 transition-colors',
+                viewing?.id === item.id ? 'bg-primary-soft' : 'hover:bg-card-2',
                 flash === item.id && 'bg-ember/10 ring-1 ring-inset ring-ember/40',
               )}
             >
@@ -740,12 +830,79 @@ export default function CollectionDetailPage() {
           })}
         </ul>
       </div>
+        </div>
 
-      <ResourceViewer
-        resource={viewing}
-        open={!!viewing}
-        onOpenChange={(o) => !o && setViewing(null)}
-      />
+        {/* Colonne visionneuse */}
+        <div
+          className={cn(
+            'mt-4 lg:mt-0 lg:sticky lg:top-6',
+            !viewing && 'hidden lg:block',
+          )}
+        >
+          <InlineViewer
+            resource={viewing}
+            resources={resources ?? []}
+            onBack={() => setViewing(null)}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Visionneuse inline (panneau de droite). */
+function InlineViewer({ resource, resources, onBack }) {
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    try {
+      await downloadResource(resource, resources)
+    } catch (err) {
+      toast.error(friendlyError(err, 'Échec du téléchargement.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      {resource ? (
+        <>
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                onClick={onBack}
+                aria-label="Retour à la liste"
+                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card-2 hover:text-foreground lg:hidden"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="truncate font-meta text-sm">{resource.name}</span>
+            </div>
+            <Button
+              size="sm"
+              className="rounded-full"
+              onClick={download}
+              disabled={busy}
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4" />
+              )}
+              Télécharger
+            </Button>
+          </div>
+          <div className="max-h-[72dvh] overflow-auto">
+            <ResourceBody resource={resource} />
+          </div>
+        </>
+      ) : (
+        <div className="flex min-h-80 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
+          <FileText className="size-8 opacity-50" />
+          <p className="text-sm">Choisis un fichier pour l’afficher ici.</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -768,30 +925,71 @@ function StarButton({ collection }) {
     <Button
       size="sm"
       variant={starred ? 'default' : 'outline'}
+      className="rounded-full"
       disabled={toggle.isPending}
       onClick={() => toggle.mutate(starred)}
       aria-label={starred ? 'Retirer mon étoile' : 'Étoiler ce cours'}
     >
       <Star className={cn('size-4', starred && 'fill-current')} />
-      {collection.star_count ?? 0}
+      Étoile · {collection.star_count ?? 0}
     </Button>
   )
 }
 
-function RoleBadge({ role }) {
-  if (role === 'editor')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 font-meta text-xs text-primary">
-        <Shield className="size-3" /> éditeur
+/** Champ à label intégré (boîte radius 14, halo accent au focus) pour l'édition. */
+function EditField({ label, children }) {
+  return (
+    <label className="block rounded-[14px] border border-input bg-background px-3.5 py-2 transition-[border-color,box-shadow] focus-within:border-primary-line focus-within:shadow-[0_0_0_4px_var(--primary-soft)]">
+      <span className="font-meta text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
       </span>
-    )
-  if (role === 'follower')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-ember/15 px-2 py-0.5 font-meta text-xs text-ember">
-        <Eye className="size-3" /> abonné
+      {children}
+    </label>
+  )
+}
+
+/** Mini-couverture de livre affichée dans l'en-tête du cours. */
+function MiniBook({ code, color }) {
+  return (
+    <div
+      className="relative flex aspect-[3/4] flex-col justify-between overflow-hidden rounded-[4px_12px_12px_4px] border border-border p-2.5"
+      style={{
+        background: `linear-gradient(165deg, color-mix(in srgb, ${color} 42%, var(--card-2)), var(--card-2) 66%)`,
+        boxShadow:
+          'inset 8px 0 0 rgba(0,0,0,.22), 0 12px 22px -14px rgba(0,0,0,.6)',
+      }}
+    >
+      <span
+        className="font-meta text-[9px] font-semibold tracking-[0.12em]"
+        style={{ color }}
+      >
+        {code}
       </span>
-    )
-  return null
+      <span className="truncate font-display text-sm font-semibold text-foreground-soft">
+        {code.slice(0, 4)}
+      </span>
+    </div>
+  )
+}
+
+function RolePill({ role }) {
+  const map = {
+    owner: { label: 'propriétaire', cls: 'bg-primary-soft text-primary', Icon: Shield },
+    editor: { label: 'éditeur', cls: 'bg-primary-soft text-primary', Icon: Shield },
+    follower: { label: 'abonné', cls: 'bg-ember/15 text-ember', Icon: Eye },
+  }
+  const r = map[role]
+  if (!r) return null
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-meta text-xs',
+        r.cls,
+      )}
+    >
+      <r.Icon className="size-3" /> {r.label}
+    </span>
+  )
 }
 
 function FollowCollectionButton({ collectionId, isFollowing, canEdit }) {
@@ -867,6 +1065,7 @@ function CollectionDownloadButton({ title, resources }) {
     <Button
       size="sm"
       variant="outline"
+      className="rounded-full"
       onClick={run}
       disabled={busy || resources.length === 0}
     >
@@ -920,13 +1119,15 @@ function MembersDialog({ collection, isOwner }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Users className="size-4" /> {count}
+        <Button size="sm" variant="outline" className="rounded-full">
+          <Users className="size-4" /> Membres · {count}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-md rounded-[22px]">
         <DialogHeader>
-          <DialogTitle>Membres de la collection</DialogTitle>
+          <DialogTitle className="font-display text-xl">
+            Membres de la collection
+          </DialogTitle>
           <DialogDescription>
             Invite des collaborateurs (éditeurs) ou gère les abonnés.
           </DialogDescription>
@@ -934,100 +1135,108 @@ function MembersDialog({ collection, isOwner }) {
 
         {/* Invitation (propriétaire) */}
         {isOwner && (
-          <form onSubmit={onInvite} className="flex items-end gap-2">
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="invite">Inviter un collaborateur (éditeur)</Label>
-              <Input
-                id="invite"
+          <form onSubmit={onInvite} className="flex gap-2">
+            <div className="flex flex-1 items-center gap-1.5 rounded-xl border border-border-strong bg-background px-3">
+              <span className="font-meta text-sm text-muted-foreground-2">@</span>
+              <input
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="pseudo de l’élève"
                 autoCapitalize="none"
+                className="h-10 flex-1 bg-transparent font-meta text-sm outline-none placeholder:text-muted-foreground-2"
               />
             </div>
-            <Button type="submit" disabled={invite.isPending || !username.trim()}>
+            <button
+              type="submit"
+              disabled={invite.isPending || !username.trim()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
               {invite.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                <UserPlus className="size-4" />
+                'Inviter'
               )}
-            </Button>
+            </button>
           </form>
         )}
 
-        <div className="space-y-4">
-          {/* Propriétaire */}
-          <MemberRow
-            profile={collection.owner}
-            label="propriétaire"
-            icon={<Shield className="size-3" />}
-          />
-
-          {editors.length > 0 && (
-            <Section title="Éditeurs">
-              {editors.map((m) => (
-                <MemberRow
-                  key={m.user.id}
-                  profile={m.user}
-                  label="éditeur"
-                  onRemove={isOwner ? () => removeMember(m.user) : undefined}
-                />
-              ))}
-            </Section>
-          )}
-
-          {followers.length > 0 && (
-            <Section title="Abonnés">
-              {followers.map((m) => (
-                <MemberRow
-                  key={m.user.id}
-                  profile={m.user}
-                  label="abonné"
-                  onRemove={isOwner ? () => removeMember(m.user) : undefined}
-                />
-              ))}
-            </Section>
-          )}
+        <div className="space-y-5">
+          <Section title="Propriétaire">
+            <MemberRow profile={collection.owner} />
+          </Section>
+          <Section title="Éditeurs" empty={editors.length === 0}>
+            {editors.map((m) => (
+              <MemberRow
+                key={m.user.id}
+                profile={m.user}
+                removable={isOwner}
+                onRemove={() => removeMember(m.user)}
+              />
+            ))}
+          </Section>
+          <Section title="Abonnés" empty={followers.length === 0}>
+            {followers.map((m) => (
+              <MemberRow
+                key={m.user.id}
+                profile={m.user}
+                removable={isOwner}
+                onRemove={() => removeMember(m.user)}
+              />
+            ))}
+          </Section>
         </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-function Section({ title, children }) {
+function Section({ title, children, empty = false }) {
   return (
     <div>
-      <p className="mb-1.5 font-meta text-xs uppercase tracking-wide text-muted-foreground">
+      <p className="mb-2 font-meta text-[11px] uppercase tracking-[0.08em] text-muted-foreground-2">
         {title}
       </p>
-      <div className="space-y-1">{children}</div>
+      {empty ? (
+        <p className="font-meta text-sm text-muted-foreground-2">
+          Personne pour l’instant.
+        </p>
+      ) : (
+        <div className="space-y-1">{children}</div>
+      )}
     </div>
   )
 }
 
-function MemberRow({ profile, label, icon, onRemove }) {
+function MemberRow({ profile, removable = false, onRemove }) {
   if (!profile) return null
+  const ini = (profile.full_name || profile.username || '?')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('')
   return (
-    <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
+    <div className="flex items-center gap-2.5 py-1.5">
+      <span className="inline-flex size-[34px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-soft font-meta text-xs font-semibold text-primary">
+        {profile.avatar_url ? (
+          <img src={profile.avatar_url} alt="" className="size-full object-cover" />
+        ) : (
+          ini
+        )}
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
+        <p className="truncate text-sm font-semibold">
           {profile.full_name || `@${profile.username}`}
         </p>
-        <p className="truncate font-meta text-xs text-muted-foreground">
+        <p className="truncate font-meta text-[11px] text-muted-foreground-2">
           @{profile.username}
         </p>
       </div>
-      <span className="inline-flex items-center gap-1 font-meta text-xs text-muted-foreground">
-        {icon}
-        {label}
-      </span>
-      {onRemove && (
+      {removable && onRemove && (
         <button
           onClick={onRemove}
-          className="rounded p-1 text-muted-foreground hover:text-destructive"
-          aria-label="Retirer"
+          className="h-7 shrink-0 rounded-full border border-border-strong px-3 font-meta text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
         >
-          <X className="size-4" />
+          Retirer
         </button>
       )}
     </div>

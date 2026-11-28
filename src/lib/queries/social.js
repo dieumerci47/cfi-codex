@@ -13,7 +13,10 @@ const POST_MEDIA_BUCKET = 'post-media'
 // Compteurs lus depuis les colonnes dénormalisées (plus d'agrégation à la lecture).
 const POST_SELECT =
   `*, author:profiles!posts_author_id_fkey(${PROFILE_FIELDS}), ` +
-  'collection:collections(id, title, visibility), ' +
+  'collection:collections(id, title, visibility, ' +
+  'subject:subjects(code), ' +
+  'owner:profiles!collections_owner_id_fkey(username), ' +
+  'resources(count)), ' +
   'media:post_media(id, storage_path)'
 
 const FEED_RECENT_LIMIT = 25
@@ -379,6 +382,26 @@ export function useMyFollowing() {
   })
 }
 
+/**
+ * Ensemble des ids qui ME suivent. Permet l'état « Suivre en retour » et
+ * « Amis » (abonnement mutuel), façon Instagram.
+ */
+export function useMyFollowers() {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['my-followers', user?.id],
+    enabled: !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('follows')
+        .select('follower_id')
+        .eq('following_id', user.id)
+      if (error) throw error
+      return new Set(data.map((f) => f.follower_id))
+    },
+  })
+}
+
 export function useFollowCounts(userId) {
   return useQuery({
     queryKey: ['follow-counts', userId],
@@ -398,6 +421,40 @@ export function useFollowCounts(userId) {
         followers: followers.count ?? 0,
         following: following.count ?? 0,
       }
+    },
+  })
+}
+
+/** Liste des abonnés de `userId` (ceux qui le suivent). */
+export function useFollowers(userId) {
+  return useQuery({
+    queryKey: ['followers-list', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('follows')
+        .select(`profile:profiles!follows_follower_id_fkey(${PROFILE_FIELDS})`)
+        .eq('following_id', userId)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data.map((r) => r.profile).filter(Boolean)
+    },
+  })
+}
+
+/** Liste des abonnements de `userId` (ceux qu'il suit). */
+export function useFollowing(userId) {
+  return useQuery({
+    queryKey: ['following-list', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('follows')
+        .select(`profile:profiles!follows_following_id_fkey(${PROFILE_FIELDS})`)
+        .eq('follower_id', userId)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data.map((r) => r.profile).filter(Boolean)
     },
   })
 }

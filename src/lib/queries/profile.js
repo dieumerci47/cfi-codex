@@ -47,6 +47,25 @@ export function useProfileByUsername(username) {
   })
 }
 
+/** Heatmap d'activité (ressources + posts) par jour, sur N semaines. */
+export function useActivityHeatmap(userId, weeks = 26) {
+  return useQuery({
+    queryKey: ['activity-heatmap', userId, weeks],
+    enabled: !!userId,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('activity_heatmap', {
+        p_user: userId,
+        p_weeks: weeks,
+      })
+      if (error) throw error
+      const map = new Map()
+      for (const row of data) map.set(row.day, Number(row.count))
+      return map
+    },
+  })
+}
+
 /** Vérifie la disponibilité d'un username (true = libre). */
 export async function isUsernameAvailable(username) {
   const { data, error } = await supabase

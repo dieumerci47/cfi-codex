@@ -1,29 +1,17 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Eye,
-  EyeOff,
-  Loader2,
-  LogIn,
-  Sparkles,
-} from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { Logo } from '@/components/brand/Logo'
+import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 const SCHOOL_DOMAIN = import.meta.env.VITE_SCHOOL_EMAIL_DOMAIN?.trim()
 
@@ -43,12 +31,6 @@ const signupSchema = z
     message: 'Les mots de passe ne correspondent pas',
   })
 
-const BENEFITS = [
-  'Archive tes cours et retrouve-les partout, même dans deux ans',
-  'Suis ta promo et partage tes ressources',
-  'Discute et révise en groupe',
-]
-
 /** Traduit les erreurs Supabase Auth en messages clairs. */
 function authErrorMessage(err) {
   const m = (err?.message || '').toLowerCase()
@@ -63,24 +45,47 @@ function authErrorMessage(err) {
   return friendlyError(err, 'Une erreur est survenue.')
 }
 
+/** Force du mot de passe : 0 (vide) → 4. */
+function passwordScore(pw = '') {
+  if (!pw) return 0
+  let s = 0
+  if (pw.length >= 8) s++
+  if (pw.length >= 12) s++
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++
+  if (/\d/.test(pw) || /[^\w]/.test(pw)) s++
+  return Math.min(4, s || 1)
+}
+
 export default function AuthPage({ mode = 'login' }) {
   const isSignup = mode === 'signup'
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const reserved = (params.get('u') || '').replace(/[^a-z0-9_]/gi, '').toLowerCase()
   const { session, loading } = useAuth()
   const [submitting, setSubmitting] = useState(false)
-  const [oauthLoading, setOauthLoading] = useState(null) // 'google' | 'apple'
+  const [oauthLoading, setOauthLoading] = useState(null)
   const [showPwd, setShowPwd] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
 
   const {
     register,
     handleSubmit,
-    // getValues,
+    watch,
     formState: { errors },
   } = useForm({ resolver: zodResolver(isSignup ? signupSchema : loginSchema) })
 
-  // Déjà connecté → vers l'app
   if (!loading && session) return <Navigate to="/app" replace />
+
+  const emailVal = watch('email') || ''
+  const pwScore = passwordScore(watch('password'))
+
+  const displayName = isSignup
+    ? reserved
+      ? `@${reserved}`
+      : emailVal
+        ? emailVal.split('@')[0]
+        : 'ton nom'
+    : emailVal || 'Membre'
 
   const onSubmit = async (values) => {
     if (SCHOOL_DOMAIN && !values.email.toLowerCase().endsWith(`@${SCHOOL_DOMAIN}`)) {
@@ -96,19 +101,16 @@ export default function AuthPage({ mode = 'login' }) {
         })
         if (error) throw error
 
-        // Email déjà utilisé : Supabase peut renvoyer un user sans « identities ».
         if (data?.user && data.user.identities?.length === 0) {
           toast.error('Cette adresse a déjà un compte. Connecte-toi plutôt.')
           navigate('/login')
           return
         }
-        // Confirmation d'email désactivée → l'utilisateur est connecté directement.
         if (data?.session) {
           toast.success('Bienvenue sur Cirasphère ✦')
-          navigate('/app')
+          navigate(reserved ? `/onboarding?u=${reserved}` : '/onboarding')
           return
         }
-        // Repli (si la confirmation d'email est réactivée un jour).
         toast.success('Compte créé ! Tu peux te connecter.')
         navigate('/login')
       } else {
@@ -134,7 +136,6 @@ export default function AuthPage({ mode = 'login' }) {
         options: { redirectTo: `${window.location.origin}/app` },
       })
       if (error) throw error
-      // Redirection gérée par Supabase ; en cas d'échec on retombe ici.
     } catch (err) {
       toast.error(
         err.message?.includes('not enabled')
@@ -145,225 +146,139 @@ export default function AuthPage({ mode = 'login' }) {
     }
   }
 
- /*  const forgotPassword = async () => {
-    const email = getValues('email')
-    if (!email) {
-      toast.error('Saisis ton email d’abord, puis réessaie.')
-      return
-    }
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
-    })
-    if (error) toast.error(error.message)
-    else toast.success('Si un compte existe, un email de réinitialisation a été envoyé.')
-  } */
-
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
-      {/* Panneau de marque (caché sur mobile) — contenu distinct selon le mode */}
-      <aside
-        className={cn(
-          'relative hidden flex-col justify-between overflow-hidden border-r border-border p-10 lg:flex',
-          isSignup ? 'bg-card' : 'bg-card',
-        )}
-      >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-70"
-          style={{
-            background: isSignup
-              ? 'radial-gradient(40rem 30rem at 80% 10%, color-mix(in srgb, var(--ember) 18%, transparent), transparent 60%), radial-gradient(30rem 24rem at 10% 90%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)'
-              : 'radial-gradient(40rem 30rem at 20% 10%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%), radial-gradient(30rem 24rem at 90% 90%, color-mix(in srgb, var(--ember) 10%, transparent), transparent 60%)',
-          }}
-        />
-        <Logo />
+    <div className="relative min-h-dvh overflow-hidden">
+      {/* Halo radial accent en haut à gauche */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(42rem 32rem at 12% 8%, var(--primary-soft), transparent 60%)',
+        }}
+      />
 
-        {isSignup ? (
-          <div className="relative max-w-md">
-            <h2 className="font-display text-3xl leading-tight">
-              Rejoins la Cirasphère de ton école.
-            </h2>
-            <ul className="mt-6 space-y-3">
-              {BENEFITS.map((b) => (
-                <li key={b} className="flex items-start gap-3 text-sm">
-                  <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-ember/15 text-ember">
-                    <Check className="size-3.5" />
-                  </span>
-                  <span className="text-foreground/90">{b}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <div className="relative max-w-md">
-            <blockquote className="font-display text-3xl leading-tight">
-              « Le cours que tu sauves aujourd’hui, tu le retrouveras dans deux
-              ans. »
-            </blockquote>
-            <p className="mt-4 font-meta text-sm text-muted-foreground">
-              — la promesse Cirasphère
-            </p>
-          </div>
-        )}
-
-        <p className="relative font-meta text-xs text-muted-foreground">
-          archive · partage · progresse
-        </p>
-      </aside>
-
-      {/* Formulaire */}
-      <main className="flex flex-col px-5 py-6 sm:px-10">
-        <div className="flex items-center justify-between">
-          <Button asChild variant="ghost" size="sm" className="-ml-2">
-            <Link to="/">
-              <ArrowLeft className="size-4" /> Accueil
-            </Link>
-          </Button>
+      {/* Barre haute */}
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" /> Accueil
+        </Link>
+        <div className="flex items-center gap-3">
+          <span className="hidden font-meta text-xs text-muted-foreground-2 sm:inline">
+            archive · partage · progresse
+          </span>
           <ThemeToggle />
         </div>
+      </header>
 
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <div className="lg:hidden">
-            <Logo />
+      <main className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-8 sm:px-8 lg:grid-cols-2 lg:py-16">
+        {/* Colonne carte de membre */}
+        <div className="order-2 flex flex-col items-center lg:order-1 lg:items-start">
+          <MemberCard isSignup={isSignup} displayName={displayName} />
+          <p className="mt-6 hidden max-w-sm font-display text-lg italic leading-snug text-muted-foreground lg:block">
+            {isSignup
+              ? '« Rejoins la Cirasphère de ton école. »'
+              : '« Le cours que tu sauves aujourd’hui, tu le retrouveras dans deux ans. »'}
+          </p>
+        </div>
+
+        {/* Colonne formulaire */}
+        <div className="order-1 mx-auto w-full max-w-[400px] lg:order-2">
+          {/* Sélecteur segmenté */}
+          <div className="inline-flex rounded-full border border-border bg-card p-1">
+            <SegTab to="/login" active={!isSignup}>
+              Connexion
+            </SegTab>
+            <SegTab to="/signup" active={isSignup}>
+              Inscription
+            </SegTab>
           </div>
 
-          {/* Chip distinctif : couleur + libellé différents selon le mode */}
-          <span
-            className={cn(
-              'mt-6 inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 font-meta text-xs font-medium lg:mt-0',
-              isSignup
-                ? 'bg-ember/15 text-ember'
-                : 'bg-primary/15 text-primary',
-            )}
-          >
-            {isSignup ? (
-              <>
-                <Sparkles className="size-3.5" /> Inscription
-              </>
-            ) : (
-              <>
-                <LogIn className="size-3.5" /> Connexion
-              </>
-            )}
-          </span>
-
-          <h1 className="mt-3 text-3xl font-semibold">
+          <h1 className="mt-6 text-[34px] font-semibold leading-tight">
             {isSignup ? 'Crée ton compte' : 'Content de te revoir'}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             {isSignup
               ? 'Quelques secondes, et ta promo te retrouve sur Cirasphère.'
               : 'Connecte-toi pour retrouver tes cours et ta promo.'}
           </p>
 
-          {/* Connexion sociale */}
-          <div className="mt-7">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              disabled={!!oauthLoading}
-              onClick={() => signInWith('google')}
-            >
-              {oauthLoading === 'google' ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <GoogleIcon className="size-4" />
-              )}
-              {isSignup ? 'S’inscrire' : 'Continuer'} avec Google
-            </Button>
-          </div>
+          {/* Google */}
+          <button
+            type="button"
+            disabled={!!oauthLoading}
+            onClick={() => signInWith('google')}
+            className="mt-6 flex h-12 w-full items-center justify-center gap-2.5 rounded-[14px] border border-border-strong bg-card text-sm font-medium transition-colors hover:bg-card-2 disabled:opacity-60"
+          >
+            {oauthLoading === 'google' ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <GoogleIcon className="size-4" />
+            )}
+            {isSignup ? 'S’inscrire' : 'Continuer'} avec Google
+          </button>
 
-          <div className="my-6 flex items-center gap-3">
+          <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-border" />
-            <span className="font-meta text-xs text-muted-foreground">
+            <span className="font-meta text-xs text-muted-foreground-2">
               ou avec ton email
             </span>
             <span className="h-px flex-1 bg-border" />
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+            <Field label="Email" error={errors.email?.message}>
+              <input
                 type="email"
                 autoComplete="email"
-                placeholder={SCHOOL_DOMAIN ? `prenom@${SCHOOL_DOMAIN}` : 'votre addresse email'}
+                placeholder={SCHOOL_DOMAIN ? `prenom@${SCHOOL_DOMAIN}` : 'ton adresse email'}
+                className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground-2"
                 {...register('email')}
-                aria-invalid={!!errors.email}
               />
-              {errors.email && (
-                <p className="text-xs text-destructive">{errors.email.message}</p>
-              )}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Mot de passe</Label>
-              <div className="relative">
-                <Input
-                  id="password"
+            <Field label="Mot de passe" error={errors.password?.message}>
+              <div className="flex items-center gap-2">
+                <input
                   type={showPwd ? 'text' : 'password'}
                   autoComplete={isSignup ? 'new-password' : 'current-password'}
                   placeholder="••••••••"
-                  className="pr-11"
+                  className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground-2"
                   {...register('password')}
-                  aria-invalid={!!errors.password}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd((v) => !v)}
-                  aria-label={showPwd ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                  aria-pressed={showPwd}
-                  className="absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  {showPwd ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
+                <EyeToggle shown={showPwd} onClick={() => setShowPwd((v) => !v)} />
               </div>
-              {errors.password && (
-                <p className="text-xs text-destructive">{errors.password.message}</p>
-              )}
-            </div>
+            </Field>
 
-            {/* Confirmation du mot de passe — uniquement à l'inscription */}
             {isSignup && (
-              <div className="space-y-1.5">
-                <Label htmlFor="confirm">Confirmer le mot de passe</Label>
-                <div className="relative">
-                  <Input
-                    id="confirm"
-                    type={showConfirm ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    placeholder="••••••••"
-                    className="pr-11"
-                    {...register('confirm')}
-                    aria-invalid={!!errors.confirm}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm((v) => !v)}
-                    aria-label={showConfirm ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                    aria-pressed={showConfirm}
-                    className="absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    {showConfirm ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                  </button>
-                </div>
-                {errors.confirm && (
-                  <p className="text-xs text-destructive">{errors.confirm.message}</p>
-                )}
-              </div>
+              <>
+                <StrengthGauge score={pwScore} />
+                <Field label="Confirmer" error={errors.confirm?.message}>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type={showConfirm ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder="••••••••"
+                      className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground-2"
+                      {...register('confirm')}
+                    />
+                    <EyeToggle
+                      shown={showConfirm}
+                      onClick={() => setShowConfirm((v) => !v)}
+                    />
+                  </div>
+                </Field>
+              </>
             )}
 
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-primary font-semibold text-primary-foreground glow-primary transition-opacity hover:opacity-90 disabled:opacity-70"
+            >
               {submitting ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
@@ -372,20 +287,124 @@ export default function AuthPage({ mode = 'login' }) {
                   <ArrowRight className="size-4" />
                 </>
               )}
-            </Button>
+            </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {isSignup ? 'Déjà un compte ? ' : 'Pas encore de compte ? '}
-            <Link
-              to={isSignup ? '/login' : '/signup'}
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              {isSignup ? 'Se connecter' : 'Créer un compte'}
-            </Link>
+          <p className="mt-5 text-center font-meta text-xs text-muted-foreground-2">
+            réservé aux membres de l’école · tes cours t’appartiennent
           </p>
         </div>
       </main>
+    </div>
+  )
+}
+
+/** Carte de membre (ratio carte bancaire), nom qui se remplit en direct. */
+function MemberCard({ isSignup, displayName }) {
+  return (
+    <div
+      className="animate-float relative flex aspect-[1.586] w-full max-w-[420px] flex-col justify-between overflow-hidden rounded-[20px] border border-border p-5"
+      style={{
+        background: 'linear-gradient(145deg, #24211a, #151410)',
+        boxShadow: '0 30px 60px -20px rgba(0,0,0,.55)',
+        '--float-rot': '-1deg',
+      }}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full"
+        style={{ background: 'radial-gradient(circle, var(--primary-mid), transparent 70%)' }}
+      />
+      <div className="relative flex items-center justify-between text-[#ece6d8]">
+        <span className="flex items-center gap-2">
+          <LogoMark className="size-7" />
+          <span className="font-display text-lg font-semibold">Cirasphère</span>
+        </span>
+        <span className="font-meta text-[10px] uppercase tracking-[0.2em] text-[#857c67]">
+          Carte de membre
+        </span>
+      </div>
+
+      <div className="relative">
+        <p className="font-meta text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+          {isSignup ? 'Nouveau membre' : 'Bon retour'}
+        </p>
+        <p className="mt-1 truncate font-display text-[30px] font-semibold leading-none text-[#ece6d8]">
+          {displayName}
+        </p>
+        <p className="mt-2 font-meta text-xs text-[#857c67]">
+          N° 2026 · 0147 · CFI-CIRAS
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function SegTab({ to, active, children }) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        'rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+        active
+          ? 'bg-primary text-primary-foreground'
+          : 'text-muted-foreground hover:text-foreground',
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
+/** Champ à label flottant intégré. */
+function Field({ label, error, hint, children }) {
+  return (
+    <div>
+      <div
+        className={cn(
+          'rounded-[14px] border bg-card px-3.5 py-2 transition-colors focus-within:border-primary-line focus-within:shadow-[0_0_0_4px_var(--primary-soft)]',
+          error ? 'border-destructive' : 'border-input',
+        )}
+      >
+        <div className="flex items-center justify-between">
+          <span className="font-meta text-[11px] font-semibold uppercase tracking-wide text-muted-foreground-2">
+            {label}
+          </span>
+          {hint}
+        </div>
+        {children}
+      </div>
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+function EyeToggle({ shown, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+      aria-pressed={shown}
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+    >
+      {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+    </button>
+  )
+}
+
+function StrengthGauge({ score }) {
+  return (
+    <div className="flex gap-1.5" aria-hidden>
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className={cn(
+            'h-1 flex-1 rounded-full transition-colors',
+            i < score ? 'bg-primary' : 'bg-input',
+          )}
+        />
+      ))}
     </div>
   )
 }
@@ -412,4 +431,3 @@ function GoogleIcon({ className }) {
     </svg>
   )
 }
-

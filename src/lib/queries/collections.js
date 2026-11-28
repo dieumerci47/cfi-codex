@@ -33,7 +33,7 @@ export function useCollections(ownerId) {
     queryFn: async () => {
       let query = supabase
         .from('collections')
-        .select('*, subject:subjects(name, code)')
+        .select('*, subject:subjects(name, code), resources(count)')
         .eq('owner_id', target)
         .order('updated_at', { ascending: false })
       if (!isSelf) query = query.eq('visibility', 'public')
@@ -328,7 +328,7 @@ export function useMemberCollections(role) {
       const { data, error } = await supabase
         .from('collection_members')
         .select(
-          'collection:collections(*, subject:subjects(name, code), owner:profiles!collections_owner_id_fkey(username, full_name, avatar_url))',
+          'collection:collections(*, subject:subjects(name, code), owner:profiles!collections_owner_id_fkey(username, full_name, avatar_url), resources(count))',
         )
         .eq('user_id', user.id)
         .eq('role', role)

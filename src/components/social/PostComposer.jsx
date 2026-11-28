@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { FolderTree, ImagePlus, Loader2, Send, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { FolderTree, ImagePlus, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
@@ -8,23 +8,27 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useCreatePost } from '@/lib/queries/social'
 import { useCollections } from '@/lib/queries/collections'
 import { useMyProfile } from '@/lib/queries/profile'
-import { UserAvatar } from '@/components/social/UserAvatar'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 
-export function PostComposer() {
+export function PostComposer({ autoFocus = false, shareCollectionId = '' }) {
   const { user } = useAuth()
   const { data: profile } = useMyProfile()
   const { data: collections } = useCollections(user?.id)
   const create = useCreatePost()
   const fileInput = useRef(null)
+  const textareaRef = useRef(null)
 
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
-  const [collectionId, setCollectionId] = useState('')
-  const [focused, setFocused] = useState(false)
+  const [collectionId, setCollectionId] = useState(shareCollectionId || '')
+  const [focused, setFocused] = useState(autoFocus)
 
   const canPost = body.trim() || files.length > 0 || collectionId
+  const chosen = collections?.find((c) => c.id === collectionId)
+
+  // Focus auto quand on arrive via « Partager » / « + » (?compose=1).
+  useEffect(() => {
+    if (autoFocus) textareaRef.current?.focus()
+  }, [autoFocus])
 
   const addFiles = (e) => {
     const picked = Array.from(e.target.files ?? []).slice(0, 4)
@@ -53,22 +57,32 @@ export function PostComposer() {
   return (
     <form
       onSubmit={submit}
-      className="overflow-hidden rounded-2xl border border-border bg-card/60 transition-colors focus-within:border-primary/40 focus-within:bg-card/80"
+      className="overflow-hidden rounded-[18px] border border-border bg-card transition-colors focus-within:border-primary-line"
     >
       <div className="flex gap-3 p-4">
-        <UserAvatar profile={profile} className="size-10 shrink-0" />
-        <Textarea
+        <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-meta text-sm font-semibold text-primary-foreground">
+          {profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt=""
+              className="size-full object-cover"
+            />
+          ) : (
+            (profile?.full_name || profile?.username || '?')
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase())
+              .join('')
+          )}
+        </span>
+        <textarea
+          ref={textareaRef}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           rows={focused || body ? 3 : 1}
-          placeholder={
-            profile?.username
-              ? `Quoi de neuf, @${profile.username} ?`
-              : 'Quoi de neuf sur le campus ?'
-          }
-          className="min-h-0 flex-1 resize-none border-0 bg-transparent px-0 pt-2 text-[15px] leading-relaxed shadow-none transition-all placeholder:text-muted-foreground focus-visible:ring-0"
+          placeholder="Qu’as-tu appris aujourd’hui ?"
+          className="min-h-0 flex-1 resize-none bg-transparent pt-2 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground-2"
         />
       </div>
 
@@ -98,20 +112,32 @@ export function PostComposer() {
         </div>
       )}
 
+      {/* Cours sélectionné */}
+      {chosen && (
+        <div className="px-4 pb-1">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 font-meta text-xs text-primary">
+            <FolderTree className="size-3.5" />
+            {chosen.title}
+            <button
+              type="button"
+              onClick={() => setCollectionId('')}
+              aria-label="Retirer le cours"
+              className="ml-0.5 rounded-full hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
+
       {/* Barre d'actions */}
-      <div className="flex items-center gap-2 border-t border-border/60 bg-background/30 px-3 py-2.5">
+      <div className="flex items-center gap-2 border-t border-border px-3 py-2.5">
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
-          className="relative inline-flex size-9 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10 active:scale-95"
-          aria-label="Ajouter des photos"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-card-2 hover:text-foreground"
         >
-          <ImagePlus className="size-5" />
-          {files.length > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-primary font-meta text-[10px] font-semibold text-primary-foreground">
-              {files.length}
-            </span>
-          )}
+          <ImagePlus className="size-4" /> Photo
         </button>
         <input
           ref={fileInput}
@@ -122,42 +148,39 @@ export function PostComposer() {
           onChange={addFiles}
         />
 
-        {/* Partage d'un cours */}
-        <div className="relative flex items-center">
-          <FolderTree className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
-          <select
-            value={collectionId}
-            onChange={(e) => setCollectionId(e.target.value)}
-            className={cn(
-              'h-9 max-w-44 truncate rounded-full border bg-secondary/60 pl-8 pr-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-              collectionId
-                ? 'border-primary/40 text-foreground'
-                : 'border-border text-muted-foreground',
-            )}
-          >
-            <option value="">Partager un cours…</option>
-            {collections?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Partage d'un cours (select stylé en pill) */}
+        {!chosen && (
+          <div className="relative inline-flex items-center">
+            <FolderTree className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+            <select
+              value={collectionId}
+              onChange={(e) => setCollectionId(e.target.value)}
+              className="h-8 max-w-40 truncate rounded-full border border-border bg-transparent pl-8 pr-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Cours</option>
+              {collections?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
-        <Button
+        <button
           type="submit"
-          size="sm"
-          className={cn('ml-auto', canPost && 'glow-primary')}
           disabled={!canPost || create.isPending}
+          className={cn(
+            'ml-auto inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity',
+            canPost ? 'glow-primary hover:opacity-90' : 'opacity-40',
+          )}
         >
           {create.isPending ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
-            <>
-              <Send className="size-4" /> Publier
-            </>
+            'Publier'
           )}
-        </Button>
+        </button>
       </div>
     </form>
   )

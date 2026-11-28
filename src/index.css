@@ -16,39 +16,44 @@
 :root {
   --radius: 0.625rem;
 
-  /* ---- Thème CLAIR (parchemin) ---- */
+  /* ---- Thème CLAIR (parchemin) — v2 ---- */
   --background: #faf6ec;
+  --background-deep: #e9e2d1; /* extérieur / letterbox */
   --foreground: #221d14;
+  --foreground-soft: #34291a; /* corps des posts */
 
   --card: #fffdf6;
+  --card-2: #f6f0e2; /* surface 2 : hover, rangées */
   --card-foreground: #221d14;
 
   --popover: #fffdf6;
   --popover-foreground: #221d14;
 
-  /* Émeraude — primaire (savoir, croissance, persistance) */
+  /* Primaire = couleur perso de l'élève (défaut émeraude) — posée par AccentProvider */
   --primary: #0f7a4f;
-  --primary-foreground: #f3fbf6;
+  --primary-foreground: #fff7ec;
 
   --secondary: #efe7d4;
   --secondary-foreground: #34291a;
 
   --muted: #efe7d4;
   --muted-foreground: #6f6650;
+  --muted-foreground-2: #857a63; /* méta / tertiaire */
 
-  /* accent shadcn = surface de survol discrète */
-  --accent: #ece2cc;
+  /* accent shadcn = surface active (nav, onglet) */
+  --accent: #efe7d4;
   --accent-foreground: #34291a;
 
-  --destructive: #c0362c;
-  --destructive-foreground: #fcf4f3;
+  --destructive: #b5403a;
+  --destructive-foreground: #fff7ec;
 
   --border: #e3d8bf;
-  --input: #ded2b7;
-  --ring: #0f7a4f;
+  --input: #e3d8bf;
+  --border-strong: #d4c7a8; /* boutons outline */
+  --ring: var(--primary);
 
   /* ---- Tokens de marque Cirasphère ---- */
-  --ember: #bf6a12; /* ambre/braise — flammes, séries, mises en avant */
+  --ember: #bf6a12; /* ambre/braise — non-lus, likes, étoiles */
   --ember-foreground: #fff7ec;
   --gold: #b58a2e;
   --grain-opacity: 0.04;
@@ -67,35 +72,40 @@
 }
 
 .dark {
-  /* ---- Thème SOMBRE (grimoire) — défaut ---- */
-  --background: #15140f;
+  /* ---- Thème SOMBRE (grimoire) — défaut, v2 ---- */
+  --background: #13120e;
+  --background-deep: #0c0b08;
   --foreground: #ece6d8;
+  --foreground-soft: #ddd6c6;
 
-  --card: #1c1a13;
+  --card: #18170f;
+  --card-2: #1a1812;
   --card-foreground: #ece6d8;
 
   --popover: #1f1c15;
   --popover-foreground: #ece6d8;
 
-  /* Émeraude plus vive sur fond sombre */
+  /* Couleur perso (défaut émeraude vive) — posée par AccentProvider */
   --primary: #2dbe8a;
-  --primary-foreground: #06140d;
+  --primary-foreground: #0d0c08;
 
-  --secondary: #2a2719;
+  --secondary: #24211a;
   --secondary-foreground: #ece6d8;
 
-  --muted: #221f17;
+  --muted: #1f1d15;
   --muted-foreground: #a59b84;
+  --muted-foreground-2: #857c67;
 
-  --accent: #2a2719;
+  --accent: #1f1d15;
   --accent-foreground: #ece6d8;
 
   --destructive: #e5615b;
   --destructive-foreground: #1a0d0c;
 
-  --border: #322e20;
-  --input: #383321;
-  --ring: #2dbe8a;
+  --border: #26231a;
+  --input: #2c291e;
+  --border-strong: #3d3826;
+  --ring: var(--primary);
 
   --ember: #e8a33d; /* braise lumineuse */
   --ember-foreground: #1a1206;
@@ -109,24 +119,40 @@
   --chart-5: #e87a73;
 }
 
+/* Dérivés de la couleur perso (recalculés quand --primary change, par thème) */
+:root,
+.dark {
+  --primary-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --primary-mid: color-mix(in srgb, var(--primary) 22%, transparent);
+  --primary-line: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
 @theme inline {
   --color-background: var(--background);
+  --color-background-deep: var(--background-deep);
   --color-foreground: var(--foreground);
+  --color-foreground-soft: var(--foreground-soft);
   --color-card: var(--card);
+  --color-card-2: var(--card-2);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-mid: var(--primary-mid);
+  --color-primary-line: var(--primary-line);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-muted-foreground-2: var(--muted-foreground-2);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
@@ -202,10 +228,10 @@
     letter-spacing: -0.01em;
   }
 
-  /* Halo discret émeraude pour éléments actifs / focus marquant */
+  /* Halo de la couleur perso pour éléments actifs / focus marquant */
   .glow-primary {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent),
-      0 8px 30px -12px color-mix(in srgb, var(--primary) 55%, transparent);
+      0 10px 30px -12px color-mix(in srgb, var(--primary) 63%, transparent);
   }
 
   .glow-ember {
@@ -215,6 +241,25 @@
   /* Liseré "page de livre" pour cartes/panneaux */
   .edge-hairline {
     box-shadow: inset 0 1px 0 0 color-mix(in srgb, white 6%, transparent);
+  }
+
+  /* Flottement doux (carte de membre, aperçus) — respecte reduced-motion */
+  @keyframes floatCard {
+    0%,
+    100% {
+      transform: translateY(0) rotate(var(--float-rot, 0deg));
+    }
+    50% {
+      transform: translateY(-8px) rotate(var(--float-rot, 0deg));
+    }
+  }
+  .animate-float {
+    animation: floatCard 6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-float {
+      animation: none;
+    }
   }
 }
 

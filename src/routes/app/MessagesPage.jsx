@@ -3,11 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Check,
+  CheckCheck,
   Clock,
   Loader2,
   LogOut,
-  MessageSquarePlus,
   MoreVertical,
+  Plus,
+  Search,
   Send,
   Trash2,
   Users,
@@ -202,8 +204,8 @@ export default function MessagesPage() {
 
 function EmptyThread() {
   return (
-    <div className="hidden h-full flex-col items-center justify-center rounded-xl border border-border bg-card/40 lg:flex">
-      <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+    <div className="hidden h-full flex-col items-center justify-center rounded-2xl border border-border bg-card lg:flex">
+      <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
         <Send className="size-6" />
       </span>
       <p className="mt-4 text-sm font-medium">Tes conversations</p>
@@ -236,18 +238,63 @@ function ConversationList({ activeId }) {
     { scope: listRef, dependencies: [conversations?.length] },
   )
 
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('all')
+
+  const filtered = (conversations ?? []).filter((c) => {
+    if (filter === 'unread' && !(c.unread > 0)) return false
+    if (filter === 'groups' && !c.is_group) return false
+    if (
+      search.trim() &&
+      !c.displayName?.toLowerCase().includes(search.trim().toLowerCase())
+    )
+      return false
+    return true
+  })
+
   return (
-    <div className="flex h-full flex-col lg:rounded-xl lg:border lg:border-border lg:bg-card/40">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h1 className="font-display text-lg font-semibold">Messages</h1>
-        <NewConversationDialog />
+    <div className="flex h-full flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card">
+      <div className="border-b border-border px-4 py-3">
+        <div className="flex items-center justify-between">
+          <h1 className="font-display text-2xl font-semibold">Messages</h1>
+          <NewConversationDialog />
+        </div>
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground-2" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher une conversation…"
+            className="h-10 w-full rounded-full border border-border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground-2 focus:border-primary-line"
+          />
+        </div>
+        <div className="mt-3 flex gap-2">
+          {[
+            ['all', 'Tous'],
+            ['unread', 'Non lus'],
+            ['groups', 'Groupes'],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setFilter(id)}
+              className={cn(
+                'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                filter === id
+                  ? 'bg-foreground text-background'
+                  : 'border border-border text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div ref={listRef} className="flex-1 overflow-auto">
+      <div ref={listRef} className="flex-1 space-y-0.5 overflow-auto p-2">
         {isLoading ? (
           <ConversationListSkeleton />
-        ) : conversations?.length ? (
-          conversations.map((c) => {
+        ) : filtered.length ? (
+          filtered.map((c) => {
             const active = activeId === c.id
             const mineLast = c.lastMessage?.sender_id === user?.id
             const otherId = c.otherMembers?.[0]?.id
@@ -256,92 +303,81 @@ function ConversationList({ activeId }) {
               <div
                 key={c.id}
                 className={cn(
-                  'conv-row group relative flex items-center transition-colors',
-                  active
-                    ? 'bg-primary/10'
-                    : c.unread > 0
-                      ? 'bg-ember/10 hover:bg-ember/15'
-                      : 'hover:bg-accent/60',
+                  'conv-row group relative flex items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors',
+                  active ? 'bg-accent' : 'hover:bg-card-2',
                 )}
               >
-                {/* Barre d'accent sur la conversation active */}
-                <span
-                  className={cn(
-                    'absolute inset-y-2 left-0 w-1 rounded-r-full bg-primary transition-opacity',
-                    active ? 'opacity-100' : 'opacity-0',
-                  )}
+                <ConversationAvatar
+                  conv={c}
+                  className="size-[46px]"
+                  story={story}
+                  onClick={
+                    story
+                      ? () => setViewerIndex(story.index)
+                      : () => navigate(`/app/messages/${c.id}`)
+                  }
                 />
-                <div className="py-3 pl-4">
-                  <ConversationAvatar
-                    conv={c}
-                    story={story}
-                    onClick={
-                      story
-                        ? () => setViewerIndex(story.index)
-                        : () => navigate(`/app/messages/${c.id}`)
-                    }
-                  />
-                </div>
                 <button
                   onClick={() => navigate(`/app/messages/${c.id}`)}
-                  className="flex min-w-0 flex-1 items-center py-3 pl-3 pr-10 text-left"
+                  className="flex min-w-0 flex-1 flex-col py-0.5 pr-6 text-left"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1">
-                        <span
-                          className={cn(
-                            'truncate',
-                            c.unread > 0 ? 'font-semibold' : 'font-medium',
-                          )}
-                        >
-                          {c.displayName}
-                        </span>
-                        {!c.is_group && (
-                          <VerifiedBadge
-                            verified={c.otherMembers?.[0]?.is_verified}
-                            className="size-3.5"
-                          />
-                        )}
-                      </span>
-                      {c.lastMessage && (
-                        <span className="shrink-0 font-meta text-[11px] text-muted-foreground group-hover:opacity-0">
-                          {listTime(c.lastMessage.created_at)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1">
                       <span
                         className={cn(
-                          'truncate text-sm',
-                          c.unread > 0
-                            ? 'font-medium text-foreground/90'
-                            : 'text-muted-foreground',
+                          'truncate',
+                          c.unread > 0 ? 'font-semibold' : 'font-medium',
                         )}
                       >
-                        {c.lastMessage && (c.is_group || mineLast) && (
-                          <span className="text-muted-foreground">
-                            {c.lastMessage.senderName} :{' '}
-                          </span>
-                        )}
-                        {c.lastMessage
-                          ? c.lastMessage.body || 'Pièce jointe'
-                          : 'Nouvelle conversation'}
+                        {c.displayName}
                       </span>
-                      {c.unread > 0 && (
-                        <span className="relative flex size-5 shrink-0 items-center justify-center">
-                          <span className="absolute inline-flex size-full animate-ping rounded-full bg-ember/50 motion-reduce:animate-none" />
-                          <span className="relative flex size-5 items-center justify-center rounded-full bg-ember font-meta text-[10px] font-semibold text-ember-foreground">
-                            {c.unread > 9 ? '9+' : c.unread}
-                          </span>
+                      {!c.is_group && (
+                        <VerifiedBadge
+                          verified={c.otherMembers?.[0]?.is_verified}
+                          className="size-3.5"
+                        />
+                      )}
+                    </span>
+                    {c.lastMessage && (
+                      <span
+                        className={cn(
+                          'shrink-0 font-meta text-[11px] group-hover:opacity-0',
+                          c.unread > 0
+                            ? 'font-semibold text-ember'
+                            : 'text-muted-foreground-2',
+                        )}
+                      >
+                        {listTime(c.lastMessage.created_at)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        'truncate text-sm',
+                        c.unread > 0
+                          ? 'font-medium text-foreground-soft'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {c.lastMessage && (c.is_group || mineLast) && (
+                        <span className="text-muted-foreground-2">
+                          {c.lastMessage.senderName} :{' '}
                         </span>
                       )}
-                    </div>
+                      {c.lastMessage
+                        ? c.lastMessage.body || 'Pièce jointe'
+                        : 'Nouvelle conversation'}
+                    </span>
+                    {c.unread > 0 && (
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ember font-meta text-[10px] font-semibold text-ember-foreground">
+                        {c.unread > 9 ? '9+' : c.unread}
+                      </span>
+                    )}
                   </div>
                 </button>
 
-                {/* Menu d'actions (apparaît au survol, en haut à droite) */}
-                <div className="absolute right-2 top-2">
+                <div className="absolute right-1.5 top-1.5">
                   <ConversationMenu conv={c} isActive={active} />
                 </div>
               </div>
@@ -349,8 +385,9 @@ function ConversationList({ activeId }) {
           })
         ) : (
           <div className="px-6 py-12 text-center text-sm text-muted-foreground">
-            Aucune conversation. Démarre une discussion avec le bouton
-            ci-dessus, ou depuis le profil d’un élève.
+            {search || filter !== 'all'
+              ? 'Aucune conversation ne correspond.'
+              : 'Aucune conversation. Démarre une discussion avec le bouton ci-dessus, ou depuis le profil d’un élève.'}
           </div>
         )}
       </div>
@@ -375,7 +412,7 @@ function ConversationAvatar({ conv, className = 'size-10', story, onClick }) {
   const inner = conv.is_group ? (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-full bg-primary/12 text-primary',
+        'inline-flex items-center justify-center rounded-[14px] bg-primary-soft text-primary',
         className,
       )}
     >
@@ -479,7 +516,7 @@ function ChatThread({ conversationId }) {
       : null
 
   return (
-    <div className="flex h-full flex-col lg:rounded-xl lg:border lg:border-border lg:bg-card/40">
+    <div className="flex h-full flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card">
       {/* En-tête du fil */}
       <header className="flex items-center gap-3 border-b border-border px-3 py-2.5">
         <Button
@@ -617,7 +654,7 @@ function ChatThread({ conversationId }) {
                           (m._pending ? (
                             <Clock className="size-3" />
                           ) : (
-                            <Check className="size-3 text-primary" />
+                            <CheckCheck className="size-3.5 text-primary" />
                           ))}
                       </div>
                     )}
@@ -653,7 +690,7 @@ function ChatThread({ conversationId }) {
 function DaySeparator({ date }) {
   return (
     <div className="my-3 flex items-center justify-center">
-      <span className="rounded-full bg-secondary px-3 py-0.5 font-meta text-[11px] text-muted-foreground">
+      <span className="rounded-full bg-card-2 px-3 py-0.5 font-meta text-[11px] text-muted-foreground-2">
         {dayLabel(date)}
       </span>
     </div>
@@ -712,7 +749,7 @@ function Composer({ onSend }) {
 
   return (
     <form onSubmit={submit} className="border-t border-border p-2.5">
-      <div className="flex items-end gap-2 rounded-2xl border border-input bg-background px-2 py-1.5 transition-shadow focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/25">
+      <div className="flex items-end gap-2 rounded-[24px] border border-input bg-background px-2 py-1.5 transition-colors focus-within:border-primary-line">
         <textarea
           ref={taRef}
           value={text}
@@ -731,7 +768,7 @@ function Composer({ onSend }) {
           type="submit"
           disabled={!text.trim() || sending}
           aria-label="Envoyer"
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-[transform,opacity] active:scale-95 disabled:opacity-40"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-[transform,opacity] active:scale-95 disabled:opacity-40"
         >
           {sending ? (
             <Loader2 className="size-4 animate-spin" />
@@ -807,9 +844,12 @@ function NewConversationDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" aria-label="Nouvelle conversation">
-          <MessageSquarePlus className="size-5" />
-        </Button>
+        <button
+          aria-label="Nouvelle conversation"
+          className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground glow-primary transition-opacity hover:opacity-90"
+        >
+          <Plus className="size-5" />
+        </button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>

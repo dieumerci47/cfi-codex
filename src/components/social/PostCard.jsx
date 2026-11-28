@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  FolderTree,
-  Heart,
-  MessageCircle,
-  MoreHorizontal,
-  Trash2,
-} from 'lucide-react'
+import { Heart, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import gsap from 'gsap'
 
@@ -131,8 +125,8 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
     <article
       id={`post-${post.id}`}
       className={cn(
-        'group scroll-mt-24 rounded-xl border border-border bg-card/60 p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-black/20',
-        highlight && 'border-primary/60 ring-2 ring-primary/40',
+        'group scroll-mt-24 rounded-2xl border border-border bg-card p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary-line hover:shadow-[0_18px_40px_-20px_rgba(0,0,0,.5)]',
+        highlight && 'border-primary ring-2 ring-primary/40',
       )}
     >
       {/* En-tête */}
@@ -221,32 +215,19 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
         </div>
       )}
 
-      {/* Collection partagée */}
-      {post.collection && (
-        <Link
-          to={`/app/collections/${post.collection.id}`}
-          className="mt-3 flex items-center gap-3 rounded-lg border border-border bg-background/60 px-4 py-3 transition-colors hover:border-primary/40"
-        >
-          <span className="inline-flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <FolderTree className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-meta text-xs text-muted-foreground">
-              collection partagée
-            </p>
-            <p className="truncate font-medium">{post.collection.title}</p>
-          </div>
-        </Link>
-      )}
+      {/* Collection partagée — « livre » */}
+      {post.collection && <CollectionBook collection={post.collection} />}
 
       {/* Actions */}
-      <footer className="mt-3 flex items-center gap-1 border-t border-border pt-3">
+      <footer className="mt-3 flex items-center gap-1.5 border-t border-border pt-3">
         <button
           ref={likeBtnRef}
           onClick={onLike}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-accent active:scale-95',
-            post.liked_by_me ? 'text-ember' : 'text-muted-foreground',
+            'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors active:scale-95',
+            post.liked_by_me
+              ? 'bg-ember/10 text-ember'
+              : 'text-muted-foreground hover:bg-card-2',
           )}
         >
           <Heart
@@ -260,7 +241,7 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
             setExpanded(true)
             setTimeout(() => commentInputRef.current?.focus(), 0)
           }}
-          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent active:scale-95"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-card-2 active:scale-95"
         >
           <MessageCircle className="size-4" />
           {post.comment_count > 0 && post.comment_count}
@@ -292,5 +273,57 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
         />
       )}
     </article>
+  )
+}
+
+const BOOK_COLORS = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+]
+
+/** Un cours partagé rendu comme un livre : dos teinté + code vertical. */
+function CollectionBook({ collection }) {
+  const code =
+    collection.subject?.code || collection.title.slice(0, 3).toUpperCase()
+  const owner = collection.owner?.username
+  const fileCount = collection.resources?.[0]?.count ?? 0
+  const hash = [...collection.id].reduce((a, c) => a + c.charCodeAt(0), 0)
+  const color = BOOK_COLORS[hash % BOOK_COLORS.length]
+
+  return (
+    <Link
+      to={`/app/collections/${collection.id}`}
+      className="mt-3 grid grid-cols-[72px_1fr] gap-3 overflow-hidden rounded-xl border border-border bg-card-2 transition-colors hover:border-primary-line"
+    >
+      <div
+        className="flex items-center justify-center"
+        style={{
+          background: `color-mix(in srgb, ${color} 24%, var(--card))`,
+          boxShadow: 'inset 10px 0 0 rgba(0,0,0,.18)',
+        }}
+      >
+        <span
+          className="font-meta text-xs font-semibold tracking-[0.2em] [writing-mode:vertical-rl] [transform:rotate(180deg)]"
+          style={{ color }}
+        >
+          {code}
+        </span>
+      </div>
+      <div className="min-w-0 py-3 pr-3">
+        <p className="font-meta text-[11px] text-muted-foreground-2">
+          cours partagé
+        </p>
+        <p className="truncate font-display text-lg font-semibold">
+          {collection.title}
+        </p>
+        <p className="mt-0.5 font-meta text-xs text-muted-foreground">
+          {fileCount} fichier{fileCount > 1 ? 's' : ''}
+          {owner ? ` · @${owner}` : ''}
+        </p>
+      </div>
+    </Link>
   )
 }

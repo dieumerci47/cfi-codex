@@ -4,20 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/logo/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#15140f" />
+    <meta name="theme-color" content="#13120e" />
+
+    <!-- PWA : installable + requis par iOS pour recevoir les notifications push -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/logo/logo.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Cirasphère" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta
       name="description"
       content="Cirasphère — le réseau de partage de cours de ton école. Garde tes cours à vie, recherche, suis tes amis, partage ton savoir."
     />
     <title>Cirasphère — Le savoir de ton école, à vie</title>
 
-    <!-- Évite le flash de thème clair avant l'hydratation React -->
+    <!-- Évite le flash de thème/couleur avant l'hydratation React -->
     <script>
       (function () {
+        var root = document.documentElement
         try {
           var stored = localStorage.getItem('codex-theme')
           var theme = stored || 'dark'
-          var root = document.documentElement
           root.classList.remove('light', 'dark')
           if (theme === 'system') {
             theme = window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -25,8 +32,24 @@
               : 'light'
           }
           root.classList.add(theme)
+
+          // Couleur perso (cf. AccentProvider) — teinte selon le thème résolu.
+          var ACCENTS = {
+            '#2dbe8a': { dark: '#2dbe8a', light: '#0f7a4f' },
+            '#e8a33d': { dark: '#e8a33d', light: '#bf6a12' },
+            '#5aa0e8': { dark: '#5aa0e8', light: '#2563a8' },
+            '#b889e0': { dark: '#b889e0', light: '#8a4fb0' },
+            '#e87a73': { dark: '#e87a73', light: '#b5403a' },
+          }
+          var accentId = localStorage.getItem('cirasphere-accent') || '#2dbe8a'
+          var a = ACCENTS[accentId] || ACCENTS['#2dbe8a']
+          root.style.setProperty('--primary', theme === 'light' ? a.light : a.dark)
+          root.style.setProperty(
+            '--primary-foreground',
+            theme === 'light' ? '#fff7ec' : '#0d0c08',
+          )
         } catch (e) {
-          document.documentElement.classList.add('dark')
+          root.classList.add('dark')
         }
       })()
     </script>

@@ -1,14 +1,6 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  FolderTree,
-  Lock,
-  Globe,
-  Plus,
-  Loader2,
-  Clock,
-  BookMarked,
-} from 'lucide-react'
+import { Lock, Globe, Plus, Loader2, BookMarked } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import gsap from 'gsap'
@@ -23,8 +15,7 @@ import {
   useMemberCollections,
   useCollectionsUnseen,
 } from '@/lib/queries/collections'
-import { RevealItem, prefersReducedMotion } from '@/components/motion'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { prefersReducedMotion } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -39,6 +30,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { CollectionGridSkeleton } from '@/components/skeletons'
+import { coverColor } from '@/lib/cover'
 import { toast } from 'sonner'
 
 export default function CollectionsPage() {
@@ -47,6 +39,7 @@ export default function CollectionsPage() {
   const followed = useMemberCollections('follower')
   const { data: unseen } = useCollectionsUnseen()
   const scope = useRef(null)
+  const [tab, setTab] = useState('mine')
 
   useGSAP(
     () => {
@@ -62,40 +55,75 @@ export default function CollectionsPage() {
     { scope },
   )
 
+  const counts = useMemo(() => {
+    const files = (mine.data ?? []).reduce(
+      (a, c) => a + (c.resources?.[0]?.count ?? 0),
+      0,
+    )
+    const since = (mine.data ?? []).reduce((min, c) => {
+      const d = new Date(c.created_at)
+      return !min || d < min ? d : min
+    }, null)
+    return { courses: mine.data?.length ?? 0, files, since }
+  }, [mine.data])
+
+  const TABS = [
+    { id: 'mine', label: 'Mes cours', query: mine },
+    { id: 'editing', label: 'Je collabore', query: editing },
+    { id: 'followed', label: 'Suivis', query: followed },
+  ]
+
   return (
-    <div ref={scope} className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
-      <div data-rise className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">
-            Mes cours
-          </h1>
-          <p className="mt-0.5 font-meta text-xs text-muted-foreground">
-            tes collections · accessibles partout, pour toujours
-          </p>
+    <div ref={scope} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <div data-rise>
+        <p className="font-meta text-xs text-muted-foreground-2">
+          tes collections · accessibles partout, pour toujours
+        </p>
+        <h1 className="mt-1 text-4xl font-semibold">
+          Ta <span className="italic text-primary">bibliothèque</span>
+        </h1>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-meta text-xs text-muted-foreground">
+          <span>
+            <span className="text-foreground">{counts.courses}</span> cours
+          </span>
+          <span>
+            <span className="text-foreground">{counts.files}</span> fichiers
+          </span>
+          {counts.since && (
+            <span>
+              depuis{' '}
+              {formatDistanceToNow(counts.since, { addSuffix: false, locale: fr })}
+            </span>
+          )}
         </div>
-        <NewCollectionDialog />
       </div>
 
-      <Tabs data-rise defaultValue="mine" className="mt-6">
-        <TabsList>
-          <TabsTrigger value="mine">
-            Mes cours ({mine.data?.length ?? 0})
-            {tabHasUnseen(mine.data, unseen) && <TabDot />}
-          </TabsTrigger>
-          <TabsTrigger value="editing">
-            Je collabore ({editing.data?.length ?? 0})
-            {tabHasUnseen(editing.data, unseen) && <TabDot />}
-          </TabsTrigger>
-          <TabsTrigger value="followed">
-            Suivis ({followed.data?.length ?? 0})
-            {tabHasUnseen(followed.data, unseen) && <TabDot />}
-          </TabsTrigger>
-        </TabsList>
+      {/* Onglets soulignés */}
+      <div data-rise className="mt-6 flex gap-6 border-b border-border">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              '-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-sm font-medium transition-colors',
+              tab === t.id
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {t.label} ({t.query.data?.length ?? 0})
+            {tabHasUnseen(t.query.data, unseen) && (
+              <span className="size-1.5 rounded-full bg-ember" />
+            )}
+          </button>
+        ))}
+      </div>
 
-        <TabsContent value="mine" className="mt-5">
-          <CollectionGrid query={mine} unseen={unseen} empty={<EmptyState />} />
-        </TabsContent>
-        <TabsContent value="editing" className="mt-5">
+      <div className="mt-5">
+        {tab === 'mine' && (
+          <CollectionGrid query={mine} unseen={unseen} withNew empty={<EmptyState />} />
+        )}
+        {tab === 'editing' && (
           <CollectionGrid
             query={editing}
             unseen={unseen}
@@ -103,8 +131,8 @@ export default function CollectionsPage() {
               <SimpleEmpty label="Aucune collaboration pour l’instant. Quand on t’invitera à éditer un cours, il apparaîtra ici." />
             }
           />
-        </TabsContent>
-        <TabsContent value="followed" className="mt-5">
+        )}
+        {tab === 'followed' && (
           <CollectionGrid
             query={followed}
             unseen={unseen}
@@ -112,38 +140,34 @@ export default function CollectionsPage() {
               <SimpleEmpty label="Tu ne suis aucun cours. Ouvre un cours public et clique sur « Suivre »." />
             }
           />
-        </TabsContent>
-      </Tabs>
+        )}
+      </div>
     </div>
   )
 }
 
-/** Un onglet a-t-il au moins une collection avec des modifs non vues ? */
 function tabHasUnseen(list, unseen) {
   if (!list || !unseen) return false
   return list.some((c) => (unseen.get(c.id) ?? 0) > 0)
 }
 
-function TabDot() {
-  return (
-    <span className="ml-1.5 inline-block size-1.5 shrink-0 rounded-full bg-ember align-middle" />
-  )
-}
-
-function CollectionGrid({ query, empty, unseen }) {
-  if (query.isLoading) {
-    return <CollectionGridSkeleton />
-  }
+function CollectionGrid({ query, empty, unseen, withNew = false }) {
+  if (query.isLoading) return <CollectionGridSkeleton />
   if (!query.data?.length) return empty
   return (
-    <div className="grid items-stretch gap-4 sm:grid-cols-2">
-      {query.data.map((c, i) => (
-        <CollectionCard
-          key={c.id}
-          collection={c}
-          index={i}
-          unseenCount={unseen?.get(c.id) ?? 0}
+    <div className="grid grid-cols-2 gap-4 min-[640px]:grid-cols-3 min-[1240px]:grid-cols-4">
+      {withNew && (
+        <NewCollectionDialog
+          trigger={
+            <button className="flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-[6px_18px_18px_6px] border-2 border-dashed border-border-strong text-muted-foreground transition-colors hover:border-primary-line hover:text-primary">
+              <Plus className="size-7" />
+              <span className="text-sm font-medium">Nouvelle collection</span>
+            </button>
+          }
         />
+      )}
+      {query.data.map((c) => (
+        <BookCover key={c.id} collection={c} unseenCount={unseen?.get(c.id) ?? 0} />
       ))}
     </div>
   )
@@ -151,94 +175,92 @@ function CollectionGrid({ query, empty, unseen }) {
 
 function SimpleEmpty({ label }) {
   return (
-    <div className="rounded-xl border border-dashed border-border bg-card/40 px-6 py-12 text-center text-sm text-muted-foreground">
+    <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
       {label}
     </div>
   )
 }
 
-function CollectionCard({ collection, index = 0, unseenCount = 0 }) {
+function BookCover({ collection, unseenCount = 0 }) {
   const isPrivate = collection.visibility === 'private'
-  return (
-    <RevealItem delay={Math.min(index, 8) * 0.04} className="h-full">
-      <Link
-        to={`/app/collections/${collection.id}`}
-        className={cn(
-          'group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card/60 p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/20',
-          unseenCount > 0
-            ? 'border-ember/40 hover:border-ember/60'
-            : 'border-border hover:border-primary/30',
-        )}
-      >
-        {/* halo au survol */}
-        <div className="pointer-events-none absolute -right-12 -top-12 size-32 rounded-full bg-primary/10 opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
+  const code =
+    collection.subject?.code || collection.title.slice(0, 3).toUpperCase()
+  const owner = collection.owner?.username
+  const files = collection.resources?.[0]?.count ?? 0
+  const color = coverColor(collection.id)
 
-        <div className="flex items-center justify-between">
-          <span className="relative inline-flex size-11 items-center justify-center rounded-xl bg-linear-to-br from-primary/20 to-ember/15 text-primary transition-transform duration-200 group-hover:scale-105">
-            <FolderTree className="size-5" />
-            {unseenCount > 0 && (
-              <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-ember ring-2 ring-card" />
+  return (
+    <Link
+      to={`/app/collections/${collection.id}`}
+      className="group relative flex aspect-[3/4] flex-col overflow-hidden rounded-[6px_18px_18px_6px] border border-border p-4 pl-5 transition-transform duration-200 hover:-translate-y-1.5 hover:-rotate-1"
+      style={{
+        background: `linear-gradient(165deg, color-mix(in srgb, ${color} 40%, var(--card-2)), var(--card-2) 62%)`,
+        boxShadow:
+          'inset 10px 0 0 rgba(0,0,0,.25), 0 18px 30px -18px rgba(0,0,0,.7)',
+      }}
+    >
+      {/* lignes de page */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(0deg, transparent 0 22px, #fff 22px 23px)',
+        }}
+      />
+
+      <div className="relative flex items-start justify-between">
+        <span
+          className="font-meta text-xs font-semibold tracking-[0.2em]"
+          style={{ color }}
+        >
+          {code}
+        </span>
+        {unseenCount > 0 ? (
+          <span className="rounded-full bg-ember/20 px-2 py-0.5 font-meta text-[11px] font-semibold text-ember">
+            {unseenCount} nouv.
+          </span>
+        ) : (
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-meta text-[11px]',
+              isPrivate ? 'bg-ember/15 text-ember' : 'bg-primary-soft text-primary',
+            )}
+          >
+            {isPrivate ? (
+              <>
+                <Lock className="size-3" /> privé
+              </>
+            ) : (
+              <>
+                <Globe className="size-3" /> public
+              </>
             )}
           </span>
-          {unseenCount > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-ember/15 px-2 py-0.5 font-meta text-[11px] font-semibold text-ember">
-              {unseenCount} nouveau{unseenCount > 1 ? 'x' : ''}
-            </span>
-          ) : (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-meta text-[11px]',
-                isPrivate ? 'bg-ember/12 text-ember' : 'bg-primary/12 text-primary',
-              )}
-            >
-              {isPrivate ? (
-                <>
-                  <Lock className="size-3" /> privé
-                </>
-              ) : (
-                <>
-                  <Globe className="size-3" /> public
-                </>
-              )}
-            </span>
-          )}
-        </div>
+        )}
+      </div>
 
-        <h3 className="mt-4 text-lg font-semibold leading-tight transition-colors group-hover:text-primary">
+      <div className="relative mt-auto">
+        <h3 className="line-clamp-3 font-display text-xl font-semibold leading-tight sm:text-2xl">
           {collection.title}
         </h3>
-        {collection.description && (
-          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-            {collection.description}
-          </p>
-        )}
-
-        <div className="mt-auto flex items-center gap-2 pt-4 font-meta text-xs text-muted-foreground">
-          {collection.subject?.code && (
-            <span className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground">
-              {collection.subject.code}
-            </span>
-          )}
-          {collection.owner?.username && (
-            <span className="truncate">@{collection.owner.username}</span>
-          )}
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1">
-            <Clock className="size-3" />
-            {formatDistanceToNow(new Date(collection.updated_at), {
-              addSuffix: false,
-              locale: fr,
-            })}
-          </span>
+        <div className="mt-2 border-t border-white/10 pt-2 font-meta text-[11px] text-muted-foreground">
+          {owner ? `@${owner} · ` : ''}
+          {files} fich. ·{' '}
+          {formatDistanceToNow(new Date(collection.updated_at), {
+            addSuffix: false,
+            locale: fr,
+          })}
         </div>
-      </Link>
-    </RevealItem>
+      </div>
+    </Link>
   )
 }
 
 function EmptyState() {
   return (
-    <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
-      <span className="inline-flex size-12 items-center justify-center rounded-xl bg-linear-to-br from-primary/20 to-ember/15 text-primary">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+      <span className="inline-flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
         <BookMarked className="size-6" />
       </span>
       <h2 className="mt-4 text-lg font-semibold">Ton premier cours t’attend</h2>
@@ -253,7 +275,7 @@ function EmptyState() {
   )
 }
 
-function NewCollectionDialog() {
+function NewCollectionDialog({ trigger }) {
   const [open, setOpen] = useState(false)
   const { data: subjects } = useSubjects()
   const create = useCreateCollection()
@@ -291,9 +313,11 @@ function NewCollectionDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="glow-primary">
-          <Plus className="size-4" /> Nouvelle collection
-        </Button>
+        {trigger ?? (
+          <Button className="glow-primary">
+            <Plus className="size-4" /> Nouvelle collection
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

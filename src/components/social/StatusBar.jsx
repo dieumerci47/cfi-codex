@@ -74,22 +74,45 @@ export function StatusBar() {
   )
 }
 
+/** Avatar carré arrondi (vignettes de statuts). */
+function SquareAvatar({ profile, className }) {
+  const init = (profile?.full_name || profile?.username || '?')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('')
+  return (
+    <span
+      className={cn(
+        'flex items-center justify-center overflow-hidden rounded-[16px] bg-primary-soft font-meta text-sm font-semibold text-primary',
+        className,
+      )}
+    >
+      {profile?.avatar_url ? (
+        <img src={profile.avatar_url} alt="" className="size-full object-cover" />
+      ) : (
+        init
+      )}
+    </span>
+  )
+}
+
 function StatusTile({ group, onClick }) {
   return (
     <button
       onClick={onClick}
-      className="flex w-16 shrink-0 flex-col items-center gap-1 transition-transform active:scale-95"
+      className="flex w-[64px] shrink-0 flex-col items-center gap-1.5 transition-transform active:scale-95"
     >
       <span
         className={cn(
-          'rounded-full p-0.5',
+          'rounded-[20px] p-[2px]',
           group.allSeen
             ? 'bg-border'
             : 'bg-linear-to-tr from-primary to-ember',
         )}
       >
-        <span className="block rounded-full border-2 border-background">
-          <UserAvatar profile={group.author} className="size-14" />
+        <span className="block rounded-[18px] border-2 border-card">
+          <SquareAvatar profile={group.author} className="size-[56px]" />
         </span>
       </span>
       <span className="w-full truncate text-center font-meta text-[11px] text-muted-foreground">
@@ -100,44 +123,51 @@ function StatusTile({ group, onClick }) {
 }
 
 function AddStatusTile({ mine, onViewMine }) {
-  const { user } = useAuth()
   const hasStatus = mine && mine.statuses.length > 0
 
   return (
-    <div className="flex w-16 shrink-0 flex-col items-center gap-1">
+    <div className="flex w-[64px] shrink-0 flex-col items-center gap-1.5">
       <div className="relative">
         {hasStatus ? (
           <button
             onClick={onViewMine}
             className={cn(
-              'block rounded-full p-0.5',
+              'block rounded-[20px] p-[2px]',
               mine.allSeen ? 'bg-border' : 'bg-linear-to-tr from-primary to-ember',
             )}
           >
-            <span className="block rounded-full border-2 border-background">
-              <UserAvatar profile={mine.author} className="size-14" />
+            <span className="block rounded-[18px] border-2 border-card">
+              <SquareAvatar profile={mine.author} className="size-[56px]" />
             </span>
           </button>
         ) : (
-          <span className="block rounded-full p-0.5">
-            <UserAvatar
-              profile={{ id: user?.id, username: 'moi' }}
-              className="size-14 opacity-90"
-            />
-          </span>
+          <AddStatusDialog
+            trigger={
+              <button
+                className="flex size-[60px] items-center justify-center rounded-[20px] border-2 border-dashed border-border-strong text-muted-foreground transition-colors hover:border-primary-line hover:text-primary"
+                aria-label="Ajouter un statut"
+              >
+                <Plus className="size-6" />
+              </button>
+            }
+          />
         )}
-        <AddStatusDialog
-          trigger={
-            <button
-              className="absolute -bottom-0.5 -right-0.5 inline-flex size-5 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground"
-              aria-label="Ajouter un statut"
-            >
-              <Plus className="size-3" />
-            </button>
-          }
-        />
+        {hasStatus && (
+          <AddStatusDialog
+            trigger={
+              <button
+                className="absolute -bottom-1 -right-1 inline-flex size-5 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground"
+                aria-label="Ajouter un statut"
+              >
+                <Plus className="size-3" />
+              </button>
+            }
+          />
+        )}
       </div>
-      <span className="font-meta text-[11px] text-muted-foreground">Ton statut</span>
+      <span className="font-meta text-[11px] text-muted-foreground">
+        Ton statut
+      </span>
     </div>
   )
 }
@@ -184,20 +214,23 @@ function AddStatusDialog({ trigger }) {
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-md rounded-[22px]">
         <DialogHeader>
-          <DialogTitle>Nouveau statut</DialogTitle>
+          <DialogTitle className="font-display text-xl">Nouveau statut</DialogTitle>
           <DialogDescription>
             Une photo ou un texte, visible 24 h par tes amis.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex gap-1 rounded-lg bg-secondary p-1">
+        {/* Sélecteur segmenté Photo / Texte */}
+        <div className="grid grid-cols-2 gap-1 rounded-full border border-border bg-background p-1">
           <button
             onClick={() => setMode('photo')}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm font-medium transition-colors',
-              mode === 'photo' ? 'bg-background shadow-sm' : 'text-muted-foreground',
+              'flex items-center justify-center gap-1.5 rounded-full py-2 text-sm font-semibold transition-colors',
+              mode === 'photo'
+                ? 'bg-secondary text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <ImageIcon className="size-4" /> Photo
@@ -205,8 +238,10 @@ function AddStatusDialog({ trigger }) {
           <button
             onClick={() => setMode('texte')}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm font-medium transition-colors',
-              mode === 'texte' ? 'bg-background shadow-sm' : 'text-muted-foreground',
+              'flex items-center justify-center gap-1.5 rounded-full py-2 text-sm font-semibold transition-colors',
+              mode === 'texte'
+                ? 'bg-secondary text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <Type className="size-4" /> Texte
@@ -217,24 +252,32 @@ function AddStatusDialog({ trigger }) {
           {mode === 'photo' ? (
             <>
               {file ? (
-                <div className="relative overflow-hidden rounded-lg">
+                <div className="relative overflow-hidden rounded-[18px] border border-border">
                   <img
                     src={URL.createObjectURL(file)}
                     alt=""
-                    className="max-h-64 w-full object-cover"
+                    className="max-h-72 w-full object-cover"
                   />
                   <button
                     type="button"
                     onClick={() => setFile(null)}
-                    className="absolute right-2 top-2 rounded-full bg-background/80 p-1 backdrop-blur"
+                    aria-label="Retirer l’image"
+                    className="absolute right-2 top-2 inline-flex size-8 items-center justify-center rounded-full bg-background/80 text-foreground backdrop-blur transition-colors hover:bg-background"
                   >
                     <X className="size-4" />
                   </button>
                 </div>
               ) : (
-                <label className="flex h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary/50">
-                  <ImageIcon className="size-7" />
-                  <span className="text-sm">Choisir une image</span>
+                <label className="flex h-52 cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[18px] border-2 border-dashed border-border-strong text-center text-muted-foreground-2 transition-colors hover:border-primary-line hover:text-primary">
+                  <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                    <ImageIcon className="size-6" />
+                  </span>
+                  <span className="text-sm font-medium text-foreground">
+                    Choisir une image
+                  </span>
+                  <span className="font-meta text-xs text-muted-foreground-2">
+                    JPG ou PNG · en ligne 24 h
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
@@ -247,12 +290,13 @@ function AddStatusDialog({ trigger }) {
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 placeholder="Légende (optionnel)"
+                className="h-12 rounded-[14px]"
               />
             </>
           ) : (
             <>
               <div
-                className="flex min-h-40 items-center justify-center rounded-lg p-4 text-center text-lg font-semibold text-white"
+                className="flex min-h-48 items-center justify-center rounded-[18px] p-5 text-center text-xl font-semibold text-white"
                 style={{ background: bg }}
               >
                 {caption || 'Ton texte ici…'}
@@ -262,16 +306,20 @@ function AddStatusDialog({ trigger }) {
                 onChange={(e) => setCaption(e.target.value)}
                 rows={2}
                 placeholder="Qu’as-tu en tête ?"
+                className="rounded-[14px]"
               />
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="font-meta text-[11px] uppercase tracking-wide text-muted-foreground-2">
+                  Fond
+                </span>
                 {BG_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setBg(c)}
                     className={cn(
-                      'size-7 rounded-full border-2',
-                      bg === c ? 'border-foreground' : 'border-transparent',
+                      'size-8 rounded-full ring-offset-2 ring-offset-card transition-shadow',
+                      bg === c ? 'ring-2 ring-foreground' : 'ring-0',
                     )}
                     style={{ background: c }}
                     aria-label={'couleur ' + c}
@@ -281,7 +329,12 @@ function AddStatusDialog({ trigger }) {
             </>
           )}
 
-          <Button type="submit" className="w-full" disabled={create.isPending}>
+          <Button
+            type="submit"
+            size="lg"
+            className="glow-primary h-12 w-full rounded-full"
+            disabled={create.isPending}
+          >
             {create.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (

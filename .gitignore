@@ -29,7 +29,13 @@ dist-ssr
 .env.*.local
 
 # Outils locaux
-.claude/settings.local.json
+.claude/
 .qodo/
 
 .vercel
+
+# Hors-code : ressources de travail non pertinentes pour le build/prod
+Cirasphere App design/
+video/
+CONTEXT.md
+CAHIER_DES_CHARGES_ADMIN.md
