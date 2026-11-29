@@ -33,6 +33,7 @@ import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import {
   useCollection,
@@ -224,6 +225,12 @@ export default function CollectionDetailPage() {
     if (list.length === 0) return
     try {
       await upload.mutateAsync({ files: list, parent_id: folderId })
+      if (isPostHogConfigured) {
+        posthog.capture('collection_files_uploaded', {
+          file_count: list.length,
+          upload_source: 'file_picker',
+        })
+      }
       toast.success(
         list.length === 1
           ? `« ${list[0].name} » ajouté ✦`
@@ -250,6 +257,12 @@ export default function CollectionDetailPage() {
       'Dossier'
     try {
       const res = await uploadFolder.mutateAsync({ files: list, parent_id: folderId })
+      if (isPostHogConfigured) {
+        posthog.capture('collection_files_uploaded', {
+          file_count: res.files,
+          upload_source: 'folder',
+        })
+      }
       toast.success(`« ${topName} » importé — ${res.files} fichiers ✦`)
     } catch (err) {
       toast.error(friendlyError(err, 'Échec de l’import du dossier.'))

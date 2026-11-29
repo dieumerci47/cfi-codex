@@ -1,6 +1,7 @@
 import { UserCheck, UserPlus } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useMyFollowing, useToggleFollow } from '@/lib/queries/social'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { Button } from '@/components/ui/button'
 
 /** Bouton suivre / abonné (masqué sur son propre profil). */
@@ -23,12 +24,19 @@ export function FollowButton({ targetId, size = 'sm' }) {
 
   const following = followingSet?.has(targetId) ?? false
 
+  const onToggle = async () => {
+    await toggle.mutateAsync({ targetId, following })
+    if (isPostHogConfigured) {
+      posthog.capture('follow_changed', { following: !following })
+    }
+  }
+
   return (
     <Button
       size={size}
       variant={following ? 'outline' : 'default'}
       disabled={toggle.isPending}
-      onClick={() => toggle.mutate({ targetId, following })}
+      onClick={onToggle}
     >
       {/* État mis à jour de façon optimiste : reflète tout de suite le résultat. */}
       {following ? (

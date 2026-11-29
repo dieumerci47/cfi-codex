@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { useSubmitFeedback } from '@/lib/queries/feedback'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -39,6 +40,9 @@ export function FeedbackDialog({ open, onOpenChange }) {
     if (!message.trim()) return
     try {
       await submit.mutateAsync({ category, message })
+      if (isPostHogConfigured) {
+        posthog.capture('feedback_submitted', { category })
+      }
       toast.success('Merci pour ton retour ✦')
       reset()
       onOpenChange(false)

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useCreatePost } from '@/lib/queries/social'
 import { useCollections } from '@/lib/queries/collections'
@@ -40,6 +41,13 @@ export function PostComposer() {
     if (!canPost) return
     try {
       await create.mutateAsync({ body, files, collection_id: collectionId })
+      if (isPostHogConfigured) {
+        posthog.capture('post_created', {
+          has_text: Boolean(body.trim()),
+          media_count: files.length,
+          shares_collection: Boolean(collectionId),
+        })
+      }
       setBody('')
       setFiles([])
       setCollectionId('')
