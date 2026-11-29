@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import {
   useStatusFeed,
@@ -167,6 +168,12 @@ function AddStatusDialog({ trigger }) {
         caption,
         background: mode === 'texte' ? bg : null,
       })
+      if (isPostHogConfigured) {
+        posthog.capture('status_created', {
+          status_type: mode === 'photo' ? 'photo' : 'text',
+          has_caption: Boolean(caption.trim()),
+        })
+      }
       toast.success('Statut publié — visible 24 h ✦')
       reset()
       setOpen(false)

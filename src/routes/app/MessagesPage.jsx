@@ -21,6 +21,7 @@ import { useGSAP } from '@gsap/react'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import {
   useConversations,
@@ -470,6 +471,11 @@ function ChatThread({ conversationId }) {
 
   const onSend = async (body) => {
     await send.mutateAsync(body)
+    if (isPostHogConfigured) {
+      posthog.capture('message_sent', {
+        conversation_type: conversation?.is_group ? 'group' : 'direct',
+      })
+    }
   }
 
   const headerOtherId = conversation?.otherMembers?.[0]?.id
@@ -766,6 +772,9 @@ function NewConversationDialog() {
   const openDM = async (profile) => {
     try {
       const convId = await startDM.mutateAsync(profile.id)
+      if (isPostHogConfigured) {
+        posthog.capture('conversation_started', { conversation_type: 'direct' })
+      }
       setOpen(false)
       reset()
       navigate(`/app/messages/${convId}`)
@@ -790,6 +799,12 @@ function NewConversationDialog() {
         title: groupTitle,
         memberIds: selected.map((p) => p.id),
       })
+      if (isPostHogConfigured) {
+        posthog.capture('conversation_started', {
+          conversation_type: 'group',
+          member_count: selected.length,
+        })
+      }
       setOpen(false)
       reset()
       navigate(`/app/messages/${conv.id}`)

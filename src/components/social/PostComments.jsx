@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useConfirm } from '@/components/ConfirmProvider'
 import { useAddComment, useComments, useDeleteComment } from '@/lib/queries/social'
@@ -155,6 +156,7 @@ function CommentComposer({ postId, inputRef }) {
     setText('')
     try {
       await add.mutateAsync(body)
+      if (isPostHogConfigured) posthog.capture('comment_created')
     } catch (err) {
       toast.error(friendlyError(err, 'Action impossible pour le moment.'))
       setText(body)

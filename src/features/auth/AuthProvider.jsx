@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import posthog, { isPostHogConfigured, posthogLogger } from '@/lib/posthog'
 import { supabase } from '@/lib/supabase'
 
 const AuthContext = createContext({
@@ -14,24 +15,47 @@ const AuthContext = createContext({
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const identifiedUserId = useRef(null)
 
   useEffect(() => {
     let mounted = true
 
-    supabase.auth.getSession().then(({ data }) => {
+    const syncSession = (nextSession) => {
       if (!mounted) return
-      setSession(data.session)
+
+      const nextUser = nextSession?.user
+
+      if (isPostHogConfigured) {
+        if (!nextUser && identifiedUserId.current) {
+          posthog.reset()
+          identifiedUserId.current = null
+          posthogLogger.info('auth_session_ended')
+        } else if (nextUser?.id && nextUser.id !== identifiedUserId.current) {
+          const isAccountSwitch = Boolean(identifiedUserId.current)
+          if (isAccountSwitch) posthog.reset()
+          posthog.identify(nextUser.id, {
+            email: nextUser.email,
+            name: nextUser.user_metadata?.full_name ?? nextUser.user_metadata?.name,
+          })
+          identifiedUserId.current = nextUser.id
+          posthogLogger.info('auth_session_identified', { is_account_switch: isAccountSwitch })
+        }
+      }
+
+      setSession(nextSession)
       // Autorise les abonnements Realtime (chat) avec le JWT de l'utilisateur.
-      if (data.session) supabase.realtime.setAuth(data.session.access_token)
+      if (nextSession) supabase.realtime.setAuth(nextSession.access_token)
       setLoading(false)
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      syncSession(data.session)
     })
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      if (nextSession) supabase.realtime.setAuth(nextSession.access_token)
-      setLoading(false)
+      syncSession(nextSession)
     })
 
     return () => {

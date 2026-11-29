@@ -16,6 +16,7 @@ import { useGSAP } from '@gsap/react'
 
 import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import {
   useCollections,
   useCreateCollection,
@@ -280,6 +281,13 @@ function NewCollectionDialog() {
         subject_id: subjectId,
         visibility,
       })
+      if (isPostHogConfigured) {
+        posthog.capture('collection_created', {
+          visibility,
+          has_subject: Boolean(subjectId),
+          has_description: Boolean(description.trim()),
+        })
+      }
       toast.success('Collection créée ✦')
       reset()
       setOpen(false)

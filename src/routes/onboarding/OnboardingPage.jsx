@@ -13,6 +13,7 @@ import {
   isUsernameAvailable,
 } from '@/lib/queries/profile'
 import { friendlyError } from '@/lib/errors'
+import posthog, { isPostHogConfigured } from '@/lib/posthog'
 import { Logo } from '@/components/brand/Logo'
 import { FullScreenLoader } from '@/components/FullScreenLoader'
 import { Button } from '@/components/ui/button'
@@ -64,6 +65,12 @@ export default function OnboardingPage() {
         promo: values.promo || null,
         bio: values.bio || null,
       })
+      if (isPostHogConfigured) {
+        posthog.capture('onboarding_completed', {
+          has_promo: Boolean(values.promo),
+          has_bio: Boolean(values.bio),
+        })
+      }
       toast.success('Bienvenue sur Cirasphère ✦')
       navigate('/app')
     } catch (err) {
