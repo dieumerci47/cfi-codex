@@ -7,6 +7,7 @@ import {
   Loader2,
   Eye,
   Trash2,
+  Flag,
   Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -22,6 +23,7 @@ import {
   useStatusViewers,
   useReplyToStatus,
 } from '@/lib/queries/statuses'
+import { useReport } from '@/components/social/ReportDialog'
 import { UserAvatar } from '@/components/social/UserAvatar'
 import { StatusBarSkeleton } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
@@ -363,6 +365,7 @@ export function StatusViewer({ groups, startIndex, onClose }) {
   const group = groups[gi]
   const status = group?.statuses[si]
   const isMine = group?.author.id === user?.id
+  const report = useReport()
   const frozen = paused || confirmDelete || showViewers
   // Compteur de vues du statut courant (auteur uniquement)
   const { data: myViewers } = useStatusViewers(isMine ? status?.id : null)
@@ -461,6 +464,19 @@ export function StatusViewer({ groups, startIndex, onClose }) {
               {group.author.full_name || `@${group.author.username}`}
             </p>
           </div>
+          {!isMine && (
+            <button
+              onClick={() => {
+                const id = status.id
+                onClose()
+                report({ type: 'status', id })
+              }}
+              className="rounded-full p-1.5 text-white"
+              aria-label="Signaler ce statut"
+            >
+              <Flag className="size-5" />
+            </button>
+          )}
           {isMine && (
             <button
               onClick={() => setConfirmDelete(true)}

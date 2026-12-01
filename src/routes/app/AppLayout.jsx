@@ -16,6 +16,7 @@ import {
   MessageSquareHeart,
   Plus,
   Search,
+  ShieldCheck,
   Share2,
   Trash2,
   User as UserIcon,
@@ -46,7 +47,9 @@ import { useStatusesRealtime } from '@/lib/queries/statuses'
 import { useMyFollowing } from '@/lib/queries/social'
 import { useCollectionsUnseen } from '@/lib/queries/collections'
 import { FeedbackDialog } from '@/components/social/FeedbackDialog'
+import { PushPromptBanner } from '@/components/social/PushPromptBanner'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
+import { useFeatureFlags } from '@/lib/queries/settings'
 
 const NAV = [
   { to: '/app', label: 'Feed', icon: House, end: true },
@@ -89,6 +92,9 @@ export default function AppLayout() {
   const unreadNotifs = useUnreadNotifCount()
   const hasCourseUpdates = (unseenCollections?.size ?? 0) > 0
 
+  const flags = useFeatureFlags()
+  const nav = NAV.filter((n) => flags.messaging || n.to !== '/app/messages')
+
   const badges = {
     course: hasCourseUpdates ? 'dot' : 0,
     messages: unreadMessages,
@@ -112,7 +118,7 @@ export default function AppLayout() {
         <SphereCard />
 
         <nav className="flex flex-1 flex-col gap-0.5">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <SideLink key={item.to} {...item} badgeValue={badges[item.badge]} />
           ))}
         </nav>
@@ -151,14 +157,18 @@ export default function AppLayout() {
               <IconLink to="/app/notifications" label="Notifications" badge={unreadNotifs}>
                 <Bell className="size-5" />
               </IconLink>
-              <IconLink to="/app/messages" label="Messages" badge={unreadMessages}>
-                <MessageCircle className="size-5" />
-              </IconLink>
+              {flags.messaging && (
+                <IconLink to="/app/messages" label="Messages" badge={unreadMessages}>
+                  <MessageCircle className="size-5" />
+                </IconLink>
+              )}
             </div>
           </header>
         )}
 
         <main className="flex-1 pb-28 lg:pb-10">
+          {/* la page Notifications a déjà son propre bouton d'activation */}
+          {!inThread && pathname !== '/app/notifications' && <PushPromptBanner />}
           <Outlet />
         </main>
       </div>
@@ -350,6 +360,16 @@ function AccountMenu({ variant = 'bar' }) {
             </Link>
           </DropdownMenuItem>
 
+          {(profile?.role === 'admin' || profile?.role === 'superadmin') && (
+            <DropdownMenuItem asChild className="gap-2.5 rounded-[12px] py-2">
+              <Link to="/admin">
+                <span className="inline-flex size-7 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                  <ShieldCheck className="size-4" />
+                </span>
+                Administration
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={() => setFeedbackOpen(true)}
             className="gap-2.5 rounded-[12px] py-2"

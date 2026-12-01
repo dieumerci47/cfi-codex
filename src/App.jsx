@@ -19,6 +19,8 @@ const CollectionDetailPage = lazy(() =>
 const ProfilePage = lazy(() => import('@/routes/app/ProfilePage'))
 const MessagesPage = lazy(() => import('@/routes/app/MessagesPage'))
 const NotificationsPage = lazy(() => import('@/routes/app/NotificationsPage'))
+// Back-office : bundle séparé, jamais chargé pour un non-admin (guard de rôle).
+const AdminApp = lazy(() => import('@/admin/AdminApp'))
 
 export default function App() {
   return (
@@ -57,6 +59,17 @@ export default function App() {
           <Route path="messages" element={<MessagesPage />} />
           <Route path="messages/:id" element={<MessagesPage />} />
         </Route>
+
+        <Route
+          path="/admin/*"
+          element={
+            <ProtectedRoute>
+              <RequireOnboarded>
+                <AdminApp />
+              </RequireOnboarded>
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

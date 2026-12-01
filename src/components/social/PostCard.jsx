@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Flag, Heart, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
+import { useReport } from '@/components/social/ReportDialog'
 import { toast } from 'sonner'
 import gsap from 'gsap'
 
@@ -34,6 +35,7 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
   const [lightbox, setLightbox] = useState(null)
   const [storyIndex, setStoryIndex] = useState(null)
   const isOwner = user?.id === post.author_id
+  const report = useReport()
   const story = storyOf(post.author_id)
 
   // Déplie les commentaires si on arrive via une notif de commentaire
@@ -164,18 +166,25 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
             @{post.author?.username} · {shortTime(post.created_at)}
           </p>
         </div>
-        {isOwner && (
-          <DropdownMenu>
-            <DropdownMenuTrigger className="rounded-md p-1.5 text-muted-foreground hover:bg-accent">
-              <MoreHorizontal className="size-5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Plus d’actions"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+          >
+            <MoreHorizontal className="size-5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {isOwner ? (
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
                 <Trash2 className="size-4" /> Supprimer
               </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+            ) : (
+              <DropdownMenuItem onClick={() => report({ type: 'post', id: post.id })}>
+                <Flag className="size-4" /> Signaler
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
 
       {/* Corps */}

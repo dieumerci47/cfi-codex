@@ -12,6 +12,7 @@ import { useNotifications } from '@/lib/queries/notifications'
 import { PostComposer } from '@/components/social/PostComposer'
 import { PostCard } from '@/components/social/PostCard'
 import { StatusBar } from '@/components/social/StatusBar'
+import { useFeatureFlags } from '@/lib/queries/settings'
 import { FollowButton } from '@/components/social/FollowButton'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
 import { FeedSkeleton } from '@/components/skeletons'
@@ -102,6 +103,7 @@ export default function FeedPage() {
     return () => obs.disconnect()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
+  const flags = useFeatureFlags()
   const firstName =
     profile?.full_name?.split(' ')[0] || profile?.username || 'toi'
   const today = new Intl.DateTimeFormat('fr-FR', {
@@ -127,11 +129,15 @@ export default function FeedPage() {
         <SinceLastVisit />
 
         {/* Statuts éphémères 24 h */}
-        <div className="mb-4 flex gap-3 overflow-x-auto pb-1">
-          <StatusBar />
-        </div>
+        {flags.statuses && (
+          <div className="mb-4 flex gap-3 overflow-x-auto pb-1">
+            <StatusBar />
+          </div>
+        )}
 
-        <PostComposer autoFocus={compose} shareCollectionId={params.get('share') || ''} />
+        {flags.posts && (
+          <PostComposer autoFocus={compose} shareCollectionId={params.get('share') || ''} />
+        )}
 
         {/* Onglets soulignés */}
         <div className="mt-5 flex gap-6 border-b border-border">

@@ -14,6 +14,7 @@ import {
   Trash2,
   Users,
   X,
+  Flag,
 } from 'lucide-react'
 import { format, isSameDay, isToday, isYesterday } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -48,6 +49,7 @@ import {
   ConversationListSkeleton,
   MessageThreadSkeleton,
 } from '@/components/skeletons'
+import { useReport } from '@/components/social/ReportDialog'
 import { UserAvatar } from '@/components/social/UserAvatar'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
 import { StatusViewer } from '@/components/social/StatusBar'
@@ -451,6 +453,7 @@ function ConversationAvatar({ conv, className = 'size-10', story, onClick }) {
 }
 
 function ChatThread({ conversationId }) {
+  const report = useReport()
   const { user } = useAuth()
   const navigate = useNavigate()
   const { data: conversation } = useConversation(conversationId)
@@ -582,7 +585,7 @@ function ChatThread({ conversationId }) {
                 {newDay && <DaySeparator date={m.created_at} />}
                 <div
                   className={cn(
-                    'msg-row flex items-end gap-2',
+                    'msg-row group/msg flex items-end gap-2',
                     mine ? 'justify-end' : 'justify-start',
                     firstOfRun ? 'mt-2.5' : 'mt-0.5',
                   )}
@@ -640,6 +643,15 @@ function ChatThread({ conversationId }) {
                       )}
                       <p className="whitespace-pre-wrap break-words">{m.body}</p>
                     </div>
+                    {!mine && !m._pending && (
+                      <button
+                        type="button"
+                        onClick={() => report({ type: 'message', id: m.id })}
+                        className="mt-0.5 inline-flex w-fit items-center gap-1 px-1 text-[10px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/msg:opacity-100 [@media(hover:none)]:opacity-60"
+                      >
+                        <Flag className="size-3" /> Signaler
+                      </button>
+                    )}
 
                     {/* Méta sous le dernier message d'une série */}
                     {lastOfRun && (

@@ -9,7 +9,8 @@ import { pushNotifToast } from '@/components/social/pushToasts'
 const NOTIF_SELECT =
   `*, actor:profiles!notifications_actor_id_fkey(${PROFILE_FIELDS}), ` +
   'collection:collections(id, title), ' +
-  'resource:resources(id, name, kind, parent_id)'
+  'resource:resources(id, name, kind, parent_id), ' +
+  'announcement:announcements(id, title, body)'
 
 /** Destination d'une notification (même logique que la cloche). */
 export function notifDest(n) {
@@ -30,6 +31,10 @@ export function notifDest(n) {
             n.resource_id ? `?focus=${n.resource_id}` : ''
           }`
         : '/app/collections'
+    case 'announcement':
+      return '/app/notifications'
+    case 'verified':
+      return '/app/me'
     default:
       return '/app'
   }
@@ -182,6 +187,8 @@ export function useNotificationsRealtime() {
               .join(' · ')
           } else if (n.type === 'collection_invite') {
             detail = n.collection?.title
+          } else if (n.type === 'announcement') {
+            detail = n.announcement?.title
           }
           pushNotifToast({
             type: n.type,

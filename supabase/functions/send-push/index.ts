@@ -12,6 +12,11 @@ const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:contact@cirasphere.app'
 const WEBHOOK_SECRET = Deno.env.get('PUSH_WEBHOOK_SECRET') ?? ''
 
+// Seuls les vrais services de push des navigateurs sont contactés
+// (empêche d'utiliser la fonction pour POSTer vers une URL arbitraire).
+const PUSH_HOST =
+  /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com)\//
+
 webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
 
 const admin = createClient(
@@ -39,6 +44,10 @@ function destOf(n: Record<string, unknown>, actorUsername?: string) {
             n.resource_id ? `?focus=${n.resource_id}` : ''
           }`
         : '/app/collections'
+    case 'announcement':
+      return '/app/notifications'
+    case 'verified':
+      return '/app/me'
     default:
       return '/app/notifications'
   }
@@ -58,6 +67,8 @@ function bodyFor(type: string, name: string, coll?: string, res?: string) {
       return `${name} a modifié ${res ? `« ${res} »` : 'un fichier'}${
         coll ? ` dans « ${coll} »` : ''
       }`
+    case 'verified':
+      return 'Ton compte est maintenant certifié ✔'
     default:
       return 'Nouvelle notification'
   }
@@ -107,9 +118,24 @@ Deno.serve(async (req) => {
     res = data?.name ?? undefined
   }
 
+  // Annonce de l'école : titre + message de l'annonce.
+  let title = 'Cirasphère'
+  let body = bodyFor(n.type, name, coll, res)
+  if (n.type === 'announcement' && n.announcement_id) {
+    const { data } = await admin
+      .from('announcements')
+      .select('title, body')
+      .eq('id', n.announcement_id)
+      .maybeSingle()
+    if (data) {
+      title = `Cirasphère · ${data.title}`
+      body = (data.body ?? '').slice(0, 180) || 'Nouvelle annonce de l’école'
+    }
+  }
+
   const notification = {
-    title: 'Cirasphère',
-    body: bodyFor(n.type, name, coll, res),
+    title,
+    body,
     url: destOf(n, actorUsername),
     tag: `cirasphere-${n.id ?? n.type}`,
   }
@@ -124,7 +150,7 @@ Deno.serve(async (req) => {
   const message = JSON.stringify(notification)
   let sent = 0
   await Promise.all(
-    subs.map(async (s) => {
+    subs.filter((s) => PUSH_HOST.test(s.endpoint)).map(async (s) => {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

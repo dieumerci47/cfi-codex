@@ -28,6 +28,7 @@ import {
   Download,
   Share2,
   ChevronLeft,
+  Flag,
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -61,6 +62,7 @@ import { coverColor } from '@/lib/cover'
 import { useConfirm } from '@/components/ConfirmProvider'
 import { downloadResource, downloadTreeZip } from '@/lib/download'
 import { CollectionDetailSkeleton } from '@/components/skeletons'
+import { useReport } from '@/components/social/ReportDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -119,6 +121,7 @@ export default function CollectionDetailPage() {
   const busy = upload.isPending || uploadFolder.isPending
 
   const isOwner = collection && user?.id === collection.owner_id
+  const report = useReport()
   const role = isOwner ? 'owner' : membership?.role ?? null
   const canEdit = role === 'owner' || role === 'editor'
 
@@ -614,11 +617,21 @@ export default function CollectionDetailPage() {
                       </Button>
                     </>
                   ) : (
-                    <FollowCollectionButton
-                      collectionId={id}
-                      isFollowing={role === 'follower'}
-                      canEdit={canEdit}
-                    />
+                    <>
+                      <FollowCollectionButton
+                        collectionId={id}
+                        isFollowing={role === 'follower'}
+                        canEdit={canEdit}
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-full text-muted-foreground"
+                        onClick={() => report({ type: 'collection', id })}
+                      >
+                        <Flag className="size-4" /> Signaler
+                      </Button>
+                    </>
                   )}
                   <CollectionDownloadButton
                     title={collection.title}
@@ -822,6 +835,17 @@ export default function CollectionDetailPage() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                  )}
+                  {!canEdit && item.kind !== 'folder' && (
+                    <button
+                      type="button"
+                      onClick={() => report({ type: 'resource', id: item.id })}
+                      className="rounded-md p-1 text-muted-foreground transition-opacity hover:bg-accent lg:opacity-0 lg:group-hover:opacity-100"
+                      aria-label={`Signaler ${item.name}`}
+                      title="Signaler"
+                    >
+                      <Flag className="size-4" />
+                    </button>
                   )}
                 </>
               )}

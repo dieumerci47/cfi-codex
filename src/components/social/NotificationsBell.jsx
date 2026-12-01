@@ -1,77 +1,27 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-  Bell,
-  Heart,
-  MessageCircle,
-  UserPlus,
-  FolderTree,
-  FilePlus2,
-  CheckCheck,
-  X,
-} from 'lucide-react'
+import { Bell, CheckCheck, X } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
 
 import { cn } from '@/lib/utils'
+import { notifMeta } from '@/lib/notifMeta'
 import {
   useNotifications,
   useUnreadNotifCount,
   useMarkNotifsRead,
   useMarkNotifRead,
   useDeleteNotif,
+  notifDest,
 } from '@/lib/queries/notifications'
 import { UserAvatar } from '@/components/social/UserAvatar'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
+import { AnnouncementNotice } from '@/components/social/AnnouncementNotice'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-
-const META = {
-  follow: { icon: UserPlus, color: 'text-primary', text: 'a commencé à te suivre' },
-  like: { icon: Heart, color: 'text-ember', text: 'a aimé ta publication' },
-  comment: {
-    icon: MessageCircle,
-    color: 'text-primary',
-    text: 'a commenté ta publication',
-  },
-  collection_invite: {
-    icon: FolderTree,
-    color: 'text-primary',
-    text: 't’a ajouté comme éditeur de',
-  },
-  collection_change: {
-    icon: FilePlus2,
-    color: 'text-ember',
-    text: 'a modifié',
-  },
-}
-
-/** Destination du clic sur le corps d'une notification (le contenu concerné). */
-function destOf(n) {
-  switch (n.type) {
-    case 'follow':
-      return n.actor?.username ? `/app/u/${n.actor.username}` : '/app/explore'
-    case 'like':
-      return n.post_id ? `/app?post=${n.post_id}` : '/app'
-    case 'comment':
-      return n.post_id
-        ? `/app?post=${n.post_id}${n.comment_id ? `&c=${n.comment_id}` : ''}`
-        : '/app'
-    case 'collection_invite':
-      return n.collection ? `/app/collections/${n.collection.id}` : '/app/collections'
-    case 'collection_change':
-      return n.collection
-        ? `/app/collections/${n.collection.id}${
-            n.resource_id ? `?focus=${n.resource_id}` : ''
-          }`
-        : '/app/collections'
-    default:
-      return '/app'
-  }
-}
 
 export function NotificationsBell() {
   const [open, setOpen] = useState(false)
@@ -89,7 +39,7 @@ export function NotificationsBell() {
   const go = (n) => {
     setOpen(false)
     readOne(n)
-    navigate(destOf(n))
+    navigate(notifDest(n))
   }
 
   return (
@@ -131,6 +81,15 @@ export function NotificationsBell() {
         <div className="max-h-104 overflow-auto">
           {notifications?.length ? (
             notifications.map((n) => (
+              n.type === 'announcement' ? (
+                <AnnouncementNotice
+                  key={n.id}
+                  n={n}
+                  compact
+                  onRead={() => readOne(n)}
+                  onDelete={() => removeOne.mutate(n.id)}
+                />
+              ) : (
               <NotificationRow
                 key={n.id}
                 n={n}
@@ -141,6 +100,7 @@ export function NotificationsBell() {
                 }}
                 onDelete={() => removeOne.mutate(n.id)}
               />
+              )
             ))
           ) : (
             <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -159,7 +119,7 @@ export function NotificationsBell() {
 }
 
 function NotificationRow({ n, onGo, onReadProfile, onDelete }) {
-  const meta = META[n.type] ?? META.follow
+  const meta = notifMeta(n.type)
   const Icon = meta.icon
   const name = n.actor?.full_name || `@${n.actor?.username}`
   const profileHref = n.actor?.username ? `/app/u/${n.actor.username}` : null

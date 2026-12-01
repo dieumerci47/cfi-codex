@@ -13,12 +13,17 @@
 
 // Motifs techniques connus → message clair. Ordre = priorité.
 const PATTERNS = [
+  [/_len\b|_len"|value too long/i, 'Texte trop long.'],
+  [/mime type|invalid_mime|not supported.*type|type.*not allowed/i,
+    'Type de fichier non autorisé.'],
   [/direct deletion from storage|protect_delete|allow_delete_query/i,
     'Impossible de supprimer le fichier pour le moment. Réessaie dans un instant.'],
   [/failed to fetch|networkerror|network request failed|fetch failed|err_/i,
     'Connexion au serveur impossible. Vérifie ta connexion internet et réessaie.'],
   [/dynamically imported module|loading chunk|importing a module script/i,
     'Une mise à jour est disponible. Recharge la page (Ctrl/Cmd + R).'],
+  [/user is banned|banned/i,
+    'Ce compte est suspendu. Contacte l’administration de l’école.'],
   [/invalid login credentials/i, 'Email ou mot de passe incorrect.'],
   [/email not confirmed/i,
     'Ton email n’est pas encore confirmé — vérifie ta boîte mail (et tes spams).'],

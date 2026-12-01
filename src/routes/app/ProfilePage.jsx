@@ -9,6 +9,7 @@ import {
   MessageCircle,
   Pencil,
   Share2,
+  Flag,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -42,6 +43,7 @@ import { UserAvatar } from '@/components/social/UserAvatar'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
 import { StatusViewer } from '@/components/social/StatusBar'
 import { FollowButton } from '@/components/social/FollowButton'
+import { useReport } from '@/components/social/ReportDialog'
 import { PostCard } from '@/components/social/PostCard'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -76,6 +78,7 @@ export default function ProfilePage() {
 }
 
 function ProfileView({ profile, self }) {
+  const report = useReport()
   const { data: counts } = useFollowCounts(profile.id)
   const { data: collections } = useCollections(profile.id)
   const { data: posts } = useUserPosts(profile.id)
@@ -322,6 +325,16 @@ function ProfileView({ profile, self }) {
                 <div className="[&>button]:rounded-full">
                   <FollowButton targetId={profile.id} />
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="rounded-full text-muted-foreground"
+                  aria-label="Signaler ce profil"
+                  title="Signaler ce profil"
+                  onClick={() => report({ type: 'profile', id: profile.id })}
+                >
+                  <Flag className="size-4" />
+                </Button>
               </>
             )}
           </div>

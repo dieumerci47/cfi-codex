@@ -1,7 +1,10 @@
 // Abonnement aux notifications Web Push (côté client).
 // La clé publique VAPID est injectée à la build (sûre à exposer) ; la clé
 // privée reste un secret Supabase utilisé par l'Edge Function `send-push`.
+import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { friendlyError } from '@/lib/errors'
 
 const VAPID_PUBLIC = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
@@ -94,4 +97,50 @@ export async function disablePush() {
     await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint)
   }
   return 'disabled'
+}
+
+/**
+ * État push de CET appareil + actions, avec les toasts de retour.
+ * state : 'loading' | 'unsupported' | 'denied' | 'enabled' | 'disabled'
+ */
+export function usePushDevice() {
+  const [state, setState] = useState('loading')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    getPushState().then((s) => alive && setState(s))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const run = useCallback(async (action) => {
+    setBusy(true)
+    try {
+      if (action === 'disable') {
+        setState(await disablePush())
+        toast.success('Notifications désactivées sur cet appareil')
+      } else {
+        setState(await enablePush())
+        toast.success('Notifications activées sur cet appareil ✦')
+      }
+    } catch (err) {
+      if (err?.message === 'denied') {
+        toast.error('Autorise les notifications dans ton navigateur pour les recevoir.')
+      } else {
+        toast.error(friendlyError(err, 'Impossible d’activer les notifications.'))
+      }
+      setState(await getPushState())
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  return {
+    state,
+    busy,
+    enable: () => run('enable'),
+    disable: () => run('disable'),
+  }
 }

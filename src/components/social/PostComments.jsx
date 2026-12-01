@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2, Trash2 } from 'lucide-react'
+import { Flag, Loader2, Trash2 } from 'lucide-react'
+import { useReport } from '@/components/social/ReportDialog'
 import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
@@ -86,6 +87,8 @@ function CommentRow({ c, postId, postAuthorId }) {
   const { user } = useAuth()
   const del = useDeleteComment(postId)
   const confirm = useConfirm()
+  const report = useReport()
+  const isMine = c.author_id === user?.id || c.author?.id === user?.id
   const canDelete =
     !c._optimistic &&
     (c.author_id === user?.id ||
@@ -137,6 +140,15 @@ function CommentRow({ c, postId, postAuthorId }) {
           ) : (
             <Trash2 className="size-3.5" />
           )}
+        </button>
+      )}
+      {!isMine && !c._optimistic && (
+        <button
+          onClick={() => report({ type: 'comment', id: c.id })}
+          aria-label="Signaler le commentaire"
+          className="mt-0.5 shrink-0 self-start rounded-md p-1 text-muted-foreground opacity-60 transition-all hover:bg-accent hover:text-foreground focus-visible:opacity-100 lg:opacity-0 lg:group-hover/c:opacity-100"
+        >
+          <Flag className="size-3.5" />
         </button>
       )}
     </div>

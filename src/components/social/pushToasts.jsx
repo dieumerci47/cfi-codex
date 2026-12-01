@@ -1,14 +1,8 @@
 import { toast } from 'sonner'
-import {
-  Bell,
-  Heart,
-  MessageCircle,
-  UserPlus,
-  FolderTree,
-  FilePlus2,
-} from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { notifMeta } from '@/lib/notifMeta'
 import { UserAvatar } from '@/components/social/UserAvatar'
 
 /** Carte de toast « push » : avatar + titre + aperçu, cliquable. */
@@ -58,44 +52,22 @@ export function pushMessageToast({ actor, title, body, onClick }) {
   )
 }
 
-const NOTIF_META = {
-  follow: { icon: UserPlus, accent: 'text-primary', text: 'a commencé à te suivre' },
-  like: { icon: Heart, accent: 'text-ember', text: 'a aimé ta publication' },
-  comment: {
-    icon: MessageCircle,
-    accent: 'text-primary',
-    text: 'a commenté ta publication',
-  },
-  collection_invite: {
-    icon: FolderTree,
-    accent: 'text-primary',
-    text: 't’a ajouté à une collection',
-  },
-  collection_change: {
-    icon: FilePlus2,
-    accent: 'text-ember',
-    text: 'a modifié une collection',
-  },
-}
-
 /** Toast d'une nouvelle notification reçue. */
 export function pushNotifToast({ type, actor, detail, onClick }) {
-  const m =
-    NOTIF_META[type] ?? {
-      icon: Bell,
-      accent: 'text-primary',
-      text: 'nouvelle notification',
-    }
-  const name = actor?.full_name || (actor?.username && `@${actor.username}`)
+  const m = notifMeta(type)
+  const name =
+    type === 'announcement'
+      ? 'Annonce de l’école'
+      : actor?.full_name || (actor?.username && `@${actor.username}`)
   toast.custom(
     (id) => (
       <PushCard
         id={id}
         actor={actor}
         icon={m.icon}
-        accent={m.accent}
+        accent={m.color}
         title={name || 'Notification'}
-        body={detail || m.text}
+        body={detail || m.toast || m.text}
         onClick={onClick}
       />
     ),

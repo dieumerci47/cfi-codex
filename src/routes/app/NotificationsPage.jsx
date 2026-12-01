@@ -1,79 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-  Bell,
-  BellOff,
-  BellRing,
-  CheckCheck,
-  FilePlus2,
-  FolderTree,
-  Heart,
-  Loader2,
-  MessageCircle,
-  UserPlus,
-  X,
-} from 'lucide-react'
+import { Bell, BellOff, BellRing, CheckCheck, Loader2, X } from 'lucide-react'
 import { formatDistanceToNow, isToday, isThisWeek } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { toast } from 'sonner'
 
 import { cn } from '@/lib/utils'
-import { friendlyError } from '@/lib/errors'
-import { getPushState, enablePush, disablePush } from '@/lib/push'
+import { notifMeta } from '@/lib/notifMeta'
+import { usePushDevice } from '@/lib/push'
 import {
   useNotifications,
   useUnreadNotifCount,
   useMarkNotifsRead,
   useMarkNotifRead,
   useDeleteNotif,
+  notifDest,
 } from '@/lib/queries/notifications'
 import { UserAvatar } from '@/components/social/UserAvatar'
+import { AnnouncementNotice } from '@/components/social/AnnouncementNotice'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
-
-const META = {
-  follow: { icon: UserPlus, color: 'text-primary', text: 'a commencé à te suivre' },
-  like: { icon: Heart, color: 'text-ember', text: 'a aimé ta publication' },
-  comment: {
-    icon: MessageCircle,
-    color: 'text-primary',
-    text: 'a commenté ta publication',
-  },
-  collection_invite: {
-    icon: FolderTree,
-    color: 'text-primary',
-    text: 't’a ajouté comme éditeur de',
-  },
-  collection_change: { icon: FilePlus2, color: 'text-ember', text: 'a modifié' },
-}
 
 const FILTERS = [
   { id: 'all', label: 'Tout' },
   { id: 'course', label: 'Cours', types: ['collection_invite', 'collection_change'] },
   { id: 'social', label: 'Social', types: ['follow', 'like', 'comment'] },
 ]
-
-function destOf(n) {
-  switch (n.type) {
-    case 'follow':
-      return n.actor?.username ? `/app/u/${n.actor.username}` : '/app/explore'
-    case 'like':
-      return n.post_id ? `/app?post=${n.post_id}` : '/app'
-    case 'comment':
-      return n.post_id
-        ? `/app?post=${n.post_id}${n.comment_id ? `&c=${n.comment_id}` : ''}`
-        : '/app'
-    case 'collection_invite':
-      return n.collection ? `/app/collections/${n.collection.id}` : '/app/collections'
-    case 'collection_change':
-      return n.collection
-        ? `/app/collections/${n.collection.id}${
-            n.resource_id ? `?focus=${n.resource_id}` : ''
-          }`
-        : '/app/collections'
-    default:
-      return '/app'
-  }
-}
 
 export default function NotificationsPage() {
   const { data: notifications } = useNotifications()
@@ -162,12 +112,7 @@ export default function NotificationsPage() {
 
 /** Active/désactive les notifications push sur CET appareil. */
 function PushToggle() {
-  const [state, setState] = useState('loading') // loading|unsupported|denied|enabled|disabled
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    getPushState().then(setState)
-  }, [])
+  const { state, busy, enable, disable } = usePushDevice()
 
   if (state === 'loading' || state === 'unsupported') return null
 
@@ -181,27 +126,7 @@ function PushToggle() {
 
   const enabled = state === 'enabled'
 
-  const toggle = async () => {
-    setBusy(true)
-    try {
-      if (enabled) {
-        setState(await disablePush())
-        toast.success('Notifications désactivées sur cet appareil')
-      } else {
-        setState(await enablePush())
-        toast.success('Notifications activées sur cet appareil ✦')
-      }
-    } catch (err) {
-      if (err?.message === 'denied') {
-        toast.error('Autorise les notifications dans ton navigateur pour les recevoir.')
-      } else {
-        toast.error(friendlyError(err, 'Impossible d’activer les notifications.'))
-      }
-      setState(await getPushState())
-    } finally {
-      setBusy(false)
-    }
-  }
+  const toggle = enabled ? disable : enable
 
   return (
     <button
@@ -246,14 +171,23 @@ function NotificationCard({ n }) {
   const navigate = useNavigate()
   const markOne = useMarkNotifRead()
   const removeOne = useDeleteNotif()
-  const meta = META[n.type] ?? META.follow
+  const meta = notifMeta(n.type)
   const Icon = meta.icon
   const name = n.actor?.full_name || `@${n.actor?.username}`
 
   const go = () => {
     if (!n.read) markOne.mutate(n.id)
-    navigate(destOf(n))
+    navigate(notifDest(n))
   }
+
+  if (n.type === 'announcement')
+    return (
+      <AnnouncementNotice
+        n={n}
+        onRead={() => markOne.mutate(n.id)}
+        onDelete={() => removeOne.mutate(n.id)}
+      />
+    )
 
   return (
     <div

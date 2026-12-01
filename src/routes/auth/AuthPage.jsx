@@ -10,10 +10,10 @@ import { cn } from '@/lib/utils'
 import { friendlyError } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSignupDomain } from '@/lib/queries/settings'
 import { LogoMark } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/theme-toggle'
 
-const SCHOOL_DOMAIN = import.meta.env.VITE_SCHOOL_EMAIL_DOMAIN?.trim()
 
 const loginSchema = z.object({
   email: z.string().email('Adresse email invalide'),
@@ -36,6 +36,8 @@ function authErrorMessage(err) {
   const m = (err?.message || '').toLowerCase()
   if (err?.status === 429 || m.includes('rate limit') || m.includes('too many'))
     return 'Trop de tentatives ou d’emails envoyés. Patiente quelques minutes avant de réessayer.'
+  if (m.includes('banned'))
+    return 'Ce compte est suspendu. Contacte l’administration de l’école.'
   if (m.includes('invalid login credentials'))
     return 'Email ou mot de passe incorrect.'
   if (m.includes('email not confirmed'))
@@ -62,6 +64,7 @@ export default function AuthPage({ mode = 'login' }) {
   const [params] = useSearchParams()
   const reserved = (params.get('u') || '').replace(/[^a-z0-9_]/gi, '').toLowerCase()
   const { session, loading } = useAuth()
+  const SCHOOL_DOMAIN = useSignupDomain()
   const [submitting, setSubmitting] = useState(false)
   const [oauthLoading, setOauthLoading] = useState(null)
   const [showPwd, setShowPwd] = useState(false)
