@@ -4,7 +4,7 @@ import { FileText, Loader2, MessageCircle, Sparkles, UserPlus } from 'lucide-rea
 
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { useFeed, useMyFollowing, useSuggestedPeople } from '@/lib/queries/social'
+import { useFeed, useSuggestedPeople } from '@/lib/queries/social'
 import { useMyProfile } from '@/lib/queries/profile'
 import { useCollections, useCollectionsUnseen } from '@/lib/queries/collections'
 import { useTotalUnread } from '@/lib/queries/chat'
@@ -32,14 +32,13 @@ function greeting() {
 }
 
 export default function FeedPage() {
-  const { user } = useAuth()
   const { data: profile } = useMyProfile()
+  const [tab, setTab] = useState('foryou')
+  // « Abonnements » a son propre fil chronologique ; « Promo » filtre « Pour toi ».
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useFeed()
-  const { data: following } = useMyFollowing()
+    useFeed(tab === 'following' ? 'following' : 'foryou')
   const [params, setParams] = useSearchParams()
   const sentinelRef = useRef(null)
-  const [tab, setTab] = useState('foryou')
 
   const compose = params.get('compose') === '1'
 
@@ -58,16 +57,12 @@ export default function FeedPage() {
   }, [data])
 
   const visible = useMemo(() => {
-    if (tab === 'following')
-      return posts.filter(
-        (p) => p.author_id === user?.id || following?.has(p.author_id),
-      )
     if (tab === 'promo')
       return posts.filter(
         (p) => p.author?.promo && p.author.promo === profile?.promo,
       )
     return posts
-  }, [tab, posts, following, profile?.promo, user?.id])
+  }, [tab, posts, profile?.promo])
 
   // Lien profond depuis une notification (?post=<id>&c=<commentId>)
   const [target, setTarget] = useState(null)

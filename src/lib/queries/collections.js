@@ -400,11 +400,11 @@ export function usePopularCollections() {
   })
 }
 
-/** Crée un dossier ou une note (pas d'upload de fichier). */
+/** Crée un dossier, une note ou une vidéo YouTube (pas d'upload de fichier). */
 export function useCreateResource(collectionId) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ kind, name, parent_id, note_content }) => {
+    mutationFn: async ({ kind, name, parent_id, note_content, youtube_id }) => {
       const { data, error } = await supabase
         .from('resources')
         .insert({
@@ -413,6 +413,7 @@ export function useCreateResource(collectionId) {
           kind,
           name,
           note_content: note_content ?? null,
+          youtube_id: youtube_id ?? null,
         })
         .select()
         .single()

@@ -25,6 +25,7 @@ import { UserAvatar } from '@/components/social/UserAvatar'
 import { VerifiedBadge } from '@/components/social/VerifiedBadge'
 import { FollowButton } from '@/components/social/FollowButton'
 import { UserListSkeleton } from '@/components/skeletons'
+import { YouTubeMark } from '@/components/YouTubePlayer'
 
 const FILTERS = [
   { id: 'all', label: 'Tout' },
@@ -320,6 +321,7 @@ function ResultIcon({ kind }) {
   if (kind === 'collection') return <FolderTree className={`${cls} text-primary`} />
   if (kind === 'folder') return <Folder className={`${cls} text-ember`} />
   if (kind === 'note') return <StickyNote className={`${cls} text-primary`} />
+  if (kind === 'youtube') return <YouTubeMark className={cls} />
   return <FileText className={`${cls} text-chart-3`} />
 }
 

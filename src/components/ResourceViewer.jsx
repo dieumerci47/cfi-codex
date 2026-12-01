@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Download, Loader2, FileWarning } from 'lucide-react'
 import { getSignedUrl } from '@/lib/queries/collections'
+import { YouTubePlayer } from '@/components/YouTubePlayer'
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,13 @@ export function ResourceViewer({ resource, open, onOpenChange }) {
 }
 
 export function ResourceBody({ resource }) {
+  if (resource.kind === 'youtube') {
+    return (
+      <div className="p-4">
+        <YouTubePlayer videoId={resource.youtube_id} title={resource.name} />
+      </div>
+    )
+  }
   if (resource.kind === 'note') {
     return (
       <article className="prose-codex px-6 py-6">

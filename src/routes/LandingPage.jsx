@@ -13,6 +13,7 @@ import {
 import { Logo } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import { HeroShowcase } from '@/components/landing/HeroShowcase'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -120,19 +121,26 @@ function SiteHeader() {
 
 function Hero() {
   return (
-    <section className="pt-10 sm:pt-16">
-      <div className="js-hero-item inline-flex items-center gap-2.5 font-meta text-xs text-muted-foreground">
-        <span className="size-2 rounded-full bg-primary" />
-        la communauté du savoir · CFI-CIRAS
+    <section className="grid gap-x-10 pt-10 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="lg:col-start-1 lg:row-start-1">
+        <div className="js-hero-item inline-flex items-center gap-2.5 font-meta text-xs text-muted-foreground">
+          <span className="size-2 rounded-full bg-primary" />
+          la communauté du savoir · CFI-CIRAS
+        </div>
+
+        <h1 className="js-hero-item mt-5 font-display text-6xl font-semibold leading-[0.92] tracking-[-0.045em] sm:text-7xl lg:text-[104px]">
+          Ton savoir,
+          <br />
+          <span className="font-medium italic text-primary">gardé à vie.</span>
+        </h1>
       </div>
 
-      <h1 className="js-hero-item mt-5 font-display text-6xl font-semibold leading-[0.92] tracking-[-0.045em] sm:text-7xl lg:text-[104px]">
-        Ton savoir,
-        <br />
-        <span className="font-medium italic text-primary">gardé à vie.</span>
-      </h1>
+      {/* Fenêtre d'app animée : à droite du titre (desktop), sous les boutons (mobile) */}
+      <div className="js-hero-item order-last mt-10 flex justify-center lg:order-none lg:col-start-2 lg:row-start-1 lg:mt-0 lg:items-center lg:justify-end">
+        <HeroShowcase />
+      </div>
 
-      <div className="mt-9 grid items-end gap-7 lg:grid-cols-[1fr_auto]">
+      <div className="mt-9 grid items-end gap-7 lg:col-span-2 lg:row-start-2 lg:grid-cols-[1fr_auto]">
         <p className="js-hero-item max-w-xl text-pretty text-lg leading-relaxed text-muted-foreground">
           Cirasphère, c’est le{' '}
           <span className="font-medium text-foreground">GitHub de tes cours</span>{' '}

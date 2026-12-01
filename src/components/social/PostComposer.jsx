@@ -8,6 +8,9 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useCreatePost } from '@/lib/queries/social'
 import { useCollections } from '@/lib/queries/collections'
 import { useMyProfile } from '@/lib/queries/profile'
+import { parseYouTubeId, useYouTubeCheck, youtubeWatchUrl } from '@/lib/youtube'
+import { YouTubeMark, YouTubePlayer } from '@/components/YouTubePlayer'
+import { YouTubeLinkField } from '@/components/YouTubeLinkField'
 
 export function PostComposer({ autoFocus = false, shareCollectionId = '' }) {
   const { user } = useAuth()
@@ -21,8 +24,16 @@ export function PostComposer({ autoFocus = false, shareCollectionId = '' }) {
   const [files, setFiles] = useState([])
   const [collectionId, setCollectionId] = useState(shareCollectionId || '')
   const [focused, setFocused] = useState(autoFocus)
+  // Vidéo ajoutée via le bouton « Vidéo » (sans rapport obligatoire avec un cours)
+  const [videoOpen, setVideoOpen] = useState(false)
+  const [videoLink, setVideoLink] = useState('')
+  const videoCheck = useYouTubeCheck(videoLink)
+  const attachedId = videoCheck.status === 'ok' ? videoCheck.videoId : null
 
-  const canPost = body.trim() || files.length > 0 || collectionId
+  // Un lien collé dans le texte prime : c'est lui que la base retiendra.
+  const bodyVideoId = parseYouTubeId(body)
+  const youtubeId = bodyVideoId ?? attachedId
+  const canPost = body.trim() || files.length > 0 || collectionId || attachedId
   const chosen = collections?.find((c) => c.id === collectionId)
 
   // Focus auto quand on arrive via « Partager » / « + » (?compose=1).
@@ -39,12 +50,25 @@ export function PostComposer({ autoFocus = false, shareCollectionId = '' }) {
   const removeFile = (idx) =>
     setFiles((prev) => prev.filter((_, i) => i !== idx))
 
+  const closeVideo = () => {
+    setVideoOpen(false)
+    setVideoLink('')
+  }
+
   const submit = async (e) => {
     e.preventDefault()
     if (!canPost) return
+    // La vidéo est enregistrée comme lien dans le texte : la base en déduit
+    // posts.youtube_id (trigger), le client n'écrit jamais l'id lui-même.
+    const text =
+      attachedId && !bodyVideoId
+        ? `${body.trim()}
+${youtubeWatchUrl(attachedId)}`.trim()
+        : body
     try {
-      await create.mutateAsync({ body, files, collection_id: collectionId })
+      await create.mutateAsync({ body: text, files, collection_id: collectionId })
       setBody('')
+      closeVideo()
       setFiles([])
       setCollectionId('')
       setFocused(false)
@@ -85,6 +109,48 @@ export function PostComposer({ autoFocus = false, shareCollectionId = '' }) {
           className="min-h-0 flex-1 resize-none bg-transparent pt-2 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground-2"
         />
       </div>
+
+      {/* Ajout d'une vidéo YouTube par lien */}
+      {videoOpen && !youtubeId && (
+        <div className="flex items-start gap-2 px-4 pb-2">
+          <div className="flex-1">
+            <YouTubeLinkField
+              value={videoLink}
+              onChange={setVideoLink}
+              check={videoCheck}
+              autoFocus
+            />
+          </div>
+          <button
+            type="button"
+            onClick={closeVideo}
+            aria-label="Annuler la vidéo"
+            className="mt-1.5 rounded-full p-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Aperçu de la vidéo (lien du texte ou ajoutée via le bouton) */}
+      {youtubeId && (
+        <div className="relative px-4 pb-2">
+          <YouTubePlayer
+            videoId={youtubeId}
+            title={youtubeId === attachedId ? videoCheck.title : undefined}
+          />
+          {!bodyVideoId && (
+            <button
+              type="button"
+              onClick={closeVideo}
+              aria-label="Retirer la vidéo"
+              className="absolute right-6 top-2 rounded-full bg-background/80 p-1 text-foreground backdrop-blur transition-transform active:scale-90"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Aperçu des images */}
       {files.length > 0 && (
@@ -135,10 +201,23 @@ export function PostComposer({ autoFocus = false, shareCollectionId = '' }) {
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
+          aria-label="Ajouter une photo"
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-card-2 hover:text-foreground"
         >
-          <ImagePlus className="size-4" /> Photo
+          <ImagePlus className="size-4" />
+          <span className="hidden sm:inline">Photo</span>
         </button>
+        {!youtubeId && !videoOpen && (
+          <button
+            type="button"
+            onClick={() => setVideoOpen(true)}
+            aria-label="Ajouter une vidéo YouTube"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-card-2 hover:text-foreground"
+          >
+            <YouTubeMark className="size-4" />
+            <span className="hidden sm:inline">Vidéo</span>
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"

@@ -19,9 +19,9 @@ const POST_SELECT =
   'resources(count)), ' +
   'media:post_media(id, storage_path)'
 
-const FEED_RECENT_LIMIT = 25
-const FEED_CHRONO_LIMIT = 15
-const FEED_WINDOW_MS = 72 * 60 * 60 * 1000 // frontière récent/chrono : 72 h
+const FOR_YOU_LIMIT = 150 // posts classés d'un coup par feed_for_you
+const FEED_PAGE = 15 // posts hydratés par page
+const FOR_YOU_WINDOW_MS = 14 * 24 * 60 * 60 * 1000 // fenêtre de feed_for_you : 14 jours
 
 /** Met en forme une ligne post : URLs média + liked_by_me (via un Set). */
 function shapePost(row, likedSet) {
@@ -90,36 +90,61 @@ function mapPosts(data, fn) {
 }
 
 /**
- * Feed hybride : 1re page = fenêtre récente (<72 h) classée par score (RPC),
- * pages suivantes = chronologique keyset au-delà de 72 h. Pas de chevauchement.
+ * Feed, deux modes :
+ *  - 'foryou'    : classement « Pour toi » (RPC feed_for_you, 14 derniers
+ *                  jours, 150 posts classés d'un coup puis affichés par pages
+ *                  → ordre stable au défilement), puis chronologique au-delà ;
+ *  - 'following' : chronologique strict (gens suivis + soi).
+ * Chaque post « Pour toi » porte `feed_source` et `feed_reason`.
  */
-export function useFeed() {
+export function useFeed(mode = 'foryou') {
   const { user } = useAuth()
   return useInfiniteQuery({
-    queryKey: ['feed', user?.id],
+    queryKey: ['feed', user?.id, mode],
     enabled: !!user?.id,
-    initialPageParam: { mode: 'recent' },
+    initialPageParam:
+      mode === 'foryou'
+        ? { mode: 'ranked', rows: null }
+        : { mode: 'chrono', before: null, followingOnly: true },
     queryFn: async ({ pageParam }) => {
-      if (pageParam.mode === 'recent') {
-        const { data, error } = await supabase.rpc('feed_recent_ranked', {
-          p_limit: FEED_RECENT_LIMIT,
-        })
-        if (error) throw error
-        const posts = await hydratePosts(
-          (data ?? []).map((r) => r.post_id),
-          user.id,
-        )
+      if (pageParam.mode === 'ranked') {
+        let rows = pageParam.rows
+        if (!rows) {
+          const { data, error } = await supabase.rpc('feed_for_you', {
+            p_limit: FOR_YOU_LIMIT,
+          })
+          if (error) throw error
+          rows = data ?? []
+        }
+        const page = rows.slice(0, FEED_PAGE)
+        const rest = rows.slice(FEED_PAGE)
+        const meta = new Map(page.map((r) => [r.post_id, r]))
+        const posts = (
+          await hydratePosts(
+            page.map((r) => r.post_id),
+            user.id,
+          )
+        ).map((p) => ({
+          ...p,
+          feed_source: meta.get(p.id)?.source ?? null,
+          feed_reason: meta.get(p.id)?.reason ?? null,
+        }))
         return {
           posts,
-          nextParam: {
-            mode: 'chrono',
-            before: new Date(Date.now() - FEED_WINDOW_MS).toISOString(),
-          },
+          nextParam: rest.length
+            ? { mode: 'ranked', rows: rest }
+            : {
+                mode: 'chrono',
+                before: new Date(Date.now() - FOR_YOU_WINDOW_MS).toISOString(),
+                followingOnly: false,
+              },
         }
       }
+
       const { data, error } = await supabase.rpc('feed_chrono', {
-        p_before: pageParam.before,
-        p_limit: FEED_CHRONO_LIMIT,
+        p_before: pageParam.before ?? new Date().toISOString(),
+        p_limit: FEED_PAGE,
+        p_following_only: pageParam.followingOnly,
       })
       if (error) throw error
       const rows = data ?? []
@@ -131,9 +156,13 @@ export function useFeed() {
       return {
         posts,
         nextParam:
-          rows.length < FEED_CHRONO_LIMIT
+          rows.length < FEED_PAGE
             ? undefined
-            : { mode: 'chrono', before: last.created_at },
+            : {
+                mode: 'chrono',
+                before: last.created_at,
+                followingOnly: pageParam.followingOnly,
+              },
       }
     },
     getNextPageParam: (lastPage) => lastPage.nextParam,

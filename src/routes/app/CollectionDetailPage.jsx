@@ -29,6 +29,7 @@ import {
   Share2,
   ChevronLeft,
   Flag,
+  X,
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -58,6 +59,9 @@ import {
   useMarkResourcesSeen,
 } from '@/lib/queries/collections'
 import { ResourceBody } from '@/components/ResourceViewer'
+import { NewVideoDialog } from '@/components/NewVideoDialog'
+import { YouTubeMark } from '@/components/YouTubePlayer'
+import { youtubeWatchUrl } from '@/lib/youtube'
 import { coverColor } from '@/lib/cover'
 import { useConfirm } from '@/components/ConfirmProvider'
 import { downloadResource, downloadTreeZip } from '@/lib/download'
@@ -386,6 +390,7 @@ export default function CollectionDetailPage() {
     collection.subject?.code || collection.title.slice(0, 6).toUpperCase()
   const headerColor = coverColor(collection.id)
   const fileCount = (resources ?? []).filter((r) => r.kind === 'file').length
+  const videoCount = (resources ?? []).filter((r) => r.kind === 'youtube').length
 
   return (
     <div className="relative mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
@@ -585,6 +590,8 @@ export default function CollectionDetailPage() {
                   )}
                   <span>
                     · {fileCount} fichier{fileCount > 1 ? 's' : ''}
+                    {videoCount > 0 &&
+                      ` · ${videoCount} vidéo${videoCount > 1 ? 's' : ''}`}
                   </span>
                   <span>
                     · maj{' '}
@@ -686,6 +693,7 @@ export default function CollectionDetailPage() {
           />
           <NewFolderDialog collectionId={id} parentId={folderId} />
           <NewNoteDialog collectionId={id} parentId={folderId} />
+          <NewVideoDialog collectionId={id} parentId={folderId} />
         </div>
       )}
 
@@ -814,7 +822,9 @@ export default function CollectionDetailPage() {
                       </span>
                     )}
                   </button>
-                  <RowDownloadButton item={item} resources={resources ?? []} />
+                  {item.kind !== 'youtube' && (
+                    <RowDownloadButton item={item} resources={resources ?? []} />
+                  )}
                   {canEdit && (
                     <DropdownMenu>
                       <DropdownMenuTrigger
@@ -877,6 +887,18 @@ export default function CollectionDetailPage() {
 /** Visionneuse inline (panneau de droite). */
 function InlineViewer({ resource, resources, onBack }) {
   const [busy, setBusy] = useState(false)
+
+  // Échap ferme l'aperçu (sauf si on tape dans un champ).
+  useEffect(() => {
+    if (!resource) return
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return
+      onBack()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [resource, onBack])
   const download = async () => {
     setBusy(true)
     try {
@@ -903,19 +925,41 @@ function InlineViewer({ resource, resources, onBack }) {
               </button>
               <span className="truncate font-meta text-sm">{resource.name}</span>
             </div>
-            <Button
-              size="sm"
-              className="rounded-full"
-              onClick={download}
-              disabled={busy}
-            >
-              {busy ? (
-                <Loader2 className="size-4 animate-spin" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              {resource.kind === 'youtube' ? (
+                <Button size="sm" variant="outline" className="rounded-full" asChild>
+                  <a
+                    href={youtubeWatchUrl(resource.youtube_id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <YouTubeMark className="size-4" /> Ouvrir sur YouTube
+                  </a>
+                </Button>
               ) : (
-                <Download className="size-4" />
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  onClick={download}
+                  disabled={busy}
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Download className="size-4" />
+                  )}
+                  Télécharger
+                </Button>
               )}
-              Télécharger
-            </Button>
+              <button
+                onClick={onBack}
+                aria-label="Fermer l’aperçu"
+                title="Fermer (Échap)"
+                className="hidden size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card-2 hover:text-foreground lg:inline-flex"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           </div>
           <div className="max-h-[72dvh] overflow-auto">
             <ResourceBody resource={resource} />
@@ -934,6 +978,7 @@ function InlineViewer({ resource, resources, onBack }) {
 function ResourceIcon({ item }) {
   if (item.kind === 'folder') return <Folder className="size-5 text-ember" />
   if (item.kind === 'note') return <StickyNote className="size-5 text-primary" />
+  if (item.kind === 'youtube') return <YouTubeMark className="size-5" />
   const mime = item.mime_type || ''
   if (mime.startsWith('image/'))
     return <FileImage className="size-5 text-chart-3" />

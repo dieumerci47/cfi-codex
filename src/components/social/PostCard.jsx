@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Flag, Heart, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Flag, Heart, MessageCircle, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { useReport } from '@/components/social/ReportDialog'
 import { toast } from 'sonner'
 import gsap from 'gsap'
@@ -18,6 +18,8 @@ import { StatusViewer } from '@/components/social/StatusBar'
 import { useStories } from '@/lib/queries/statuses'
 import { burst, prefersReducedMotion } from '@/components/motion'
 import { useConfirm } from '@/components/ConfirmProvider'
+import { YouTubePlayer } from '@/components/YouTubePlayer'
+import { FollowButton } from '@/components/social/FollowButton'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -123,6 +125,10 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
     }
   }
 
+  // Post recommandé d'un auteur que je ne suis pas (feed « Pour toi »).
+  const suggested =
+    !!post.feed_source && !['own', 'following'].includes(post.feed_source)
+
   return (
     <article
       id={`post-${post.id}`}
@@ -131,6 +137,14 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
         highlight && 'border-primary ring-2 ring-primary/40',
       )}
     >
+      {/* Pourquoi ce post (feed « Pour toi », auteurs non suivis) */}
+      {suggested && post.feed_reason && (
+        <p className="mb-3 flex items-center gap-1.5 border-b border-border/60 pb-2.5 font-meta text-xs text-muted-foreground">
+          <Sparkles className="size-3.5 shrink-0 text-primary" />
+          <span className="truncate">{post.feed_reason}</span>
+        </p>
+      )}
+
       {/* En-tête */}
       <header className="flex items-center gap-3">
         {story ? (
@@ -166,6 +180,7 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
             @{post.author?.username} · {shortTime(post.created_at)}
           </p>
         </div>
+        {suggested && <FollowButton targetId={post.author_id} />}
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Plus d’actions"
@@ -192,6 +207,11 @@ export function PostCard({ post, highlight = false, defaultExpanded = false }) {
         <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">
           {post.body}
         </p>
+      )}
+
+      {/* Vidéo YouTube détectée dans le texte (par la base) */}
+      {post.youtube_id && (
+        <YouTubePlayer videoId={post.youtube_id} className="mt-3" />
       )}
 
       {/* Médias — clic = agrandir, double-clic = like */}

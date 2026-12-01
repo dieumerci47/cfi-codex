@@ -23,8 +23,10 @@ export function PushPromptBanner() {
   }
 
   return (
-    <div className="mx-auto max-w-[760px] px-4 pt-4 sm:px-6">
-      <div className="relative flex items-center gap-3 rounded-[18px] border border-primary-line bg-primary-soft py-3 pr-11 pl-3.5">
+    // Reste visible au défilement : sous l'en-tête mobile (65 px), en haut sur desktop.
+    // Le conteneur laisse passer les clics ; seule la carte les capte.
+    <div className="pointer-events-none sticky top-[65px] z-20 mx-auto max-w-[760px] px-4 pt-4 sm:px-6 lg:top-0">
+      <div className="pointer-events-auto relative flex items-center gap-3 rounded-[18px] border border-primary-line bg-[color-mix(in_srgb,var(--primary)_12%,var(--card))] py-3 pr-11 pl-3.5 shadow-[0_12px_30px_-16px_rgba(0,0,0,.45)]">
         <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <BellRing className="size-4" />
         </span>

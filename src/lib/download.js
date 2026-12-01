@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { youtubeWatchUrl } from '@/lib/youtube'
 
 const RESOURCES_BUCKET = 'resources'
 
@@ -101,6 +102,14 @@ export async function downloadTreeZip(rootName, resources, rootId = null) {
         const base = safeName(r.name)
         const nm = base.toLowerCase().endsWith('.md') ? base : `${base}.md`
         folder.file(nm, r.note_content ?? '')
+      } else if (r.kind === 'youtube') {
+        // Raccourci vers la vidéo (s'ouvre d'un double-clic sous Windows/macOS).
+        folder.file(
+          `${safeName(r.name)}.url`,
+          `[InternetShortcut]
+URL=${youtubeWatchUrl(r.youtube_id)}
+`,
+        )
       } else if (r.kind === 'file' && r.storage_path) {
         folder.file(safeName(r.name), await fileBlob(r.storage_path))
       }
@@ -115,6 +124,11 @@ export async function downloadTreeZip(rootName, resources, rootId = null) {
 /** Télécharge la bonne chose selon le type de ressource. */
 export async function downloadResource(resource, resources) {
   if (resource.kind === 'note') return downloadNote(resource)
+  if (resource.kind === 'youtube') {
+    // Rien à télécharger : la vidéo vit sur YouTube.
+    window.open(youtubeWatchUrl(resource.youtube_id), '_blank', 'noopener')
+    return
+  }
   if (resource.kind === 'folder')
     return downloadTreeZip(resource.name, resources, resource.id)
   return downloadFile(resource)
