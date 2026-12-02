@@ -1,0 +1,17 @@
+# Fichiers non nécessaires au build Vercel (évite d'envoyer des Go de données
+# lors d'un `vercel deploy` depuis le poste de travail).
+node_modules
+dist
+.git
+.claude
+.qodo
+.env
+.env.local
+.env.*.local
+
+# Hors-code
+video
+Cirasphere App design
+CONTEXT.md
+CAHIER_DES_CHARGES_ADMIN.md
+supabase/.temp
