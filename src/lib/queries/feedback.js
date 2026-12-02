@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 export function useSubmitFeedback() {
   const { user } = useAuth()
   return useMutation({
+    meta: { track: (v) => ['feedback_submitted', { category: v.category }] },
     mutationFn: async ({ category, message }) => {
       const { error } = await supabase.from('feedback').insert({
         user_id: user.id,

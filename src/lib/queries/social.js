@@ -7,6 +7,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PROFILE_FIELDS } from '@/lib/queries/fragments'
+import { parseYouTubeId } from '@/lib/youtube'
 
 const POST_MEDIA_BUCKET = 'post-media'
 
@@ -201,6 +202,17 @@ export function useCreatePost() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: {
+      track: (v) => [
+        'post_created',
+        {
+          has_text: Boolean(v.body?.trim()),
+          photo_count: v.files?.length ?? 0,
+          has_course: Boolean(v.collection_id),
+          has_video: Boolean(parseYouTubeId(v.body)),
+        },
+      ],
+    },
     mutationFn: async ({ body, files = [], collection_id }) => {
       const { data: post, error } = await supabase
         .from('posts')
@@ -252,6 +264,7 @@ export function useToggleLike() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => [v.liked ? 'post_unliked' : 'post_liked'] },
     mutationFn: async ({ postId, liked }) => {
       if (liked) {
         const { error } = await supabase
@@ -309,6 +322,7 @@ export function useAddComment(postId) {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: 'comment_created' },
     mutationFn: async (body) => {
       const { data, error } = await supabase
         .from('comments')
@@ -492,6 +506,7 @@ export function useToggleFollow() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => [v.following ? 'user_unfollowed' : 'user_followed'] },
     mutationFn: async ({ targetId, following }) => {
       if (following) {
         const { error } = await supabase

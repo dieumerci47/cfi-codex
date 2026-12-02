@@ -99,6 +99,10 @@ export function useUpdateProfile() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: {
+      // Noms des champs modifiés seulement (jamais leurs valeurs).
+      track: (patch) => ['profile_updated', { fields: Object.keys(patch ?? {}) }],
+    },
     mutationFn: async (patch) => {
       const { data, error } = await supabase
         .from('profiles')

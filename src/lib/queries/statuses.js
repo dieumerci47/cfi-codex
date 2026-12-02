@@ -91,6 +91,7 @@ export function useCreateStatus() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => ['status_created', { kind: v.file ? 'photo' : 'text' }] },
     mutationFn: async ({ file, caption, background }) => {
       let media_path = null
       if (file) {

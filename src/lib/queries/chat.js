@@ -149,6 +149,7 @@ export function useSendMessage(conversationId) {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: 'message_sent' },
     mutationFn: async (body) => {
       const { data, error } = await supabase
         .from('messages')
@@ -203,6 +204,7 @@ export function useSendMessage(conversationId) {
 export function useStartDM() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: () => ['conversation_started', { type: 'direct' }] },
     mutationFn: async (otherUserId) => {
       const { data, error } = await supabase.rpc('get_or_create_dm', {
         other: otherUserId,
@@ -219,6 +221,9 @@ export function useCreateGroup() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: {
+      track: (v) => ['conversation_started', { type: 'group', member_count: v.memberIds?.length ?? 0 }],
+    },
     mutationFn: async ({ title, memberIds }) => {
       const { data: conv, error } = await supabase
         .from('conversations')

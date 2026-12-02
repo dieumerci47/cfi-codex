@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { identifyUser, resetUser } from '@/lib/analytics'
 
 const AuthContext = createContext({
   session: null,
@@ -28,7 +29,8 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'SIGNED_OUT') resetUser()
       setSession(nextSession)
       if (nextSession) supabase.realtime.setAuth(nextSession.access_token)
       setLoading(false)
@@ -39,6 +41,12 @@ export function AuthProvider({ children }) {
       subscription.unsubscribe()
     }
   }, [])
+
+  // Mesure d'audience : événements rattachés au compte (id seulement).
+  const userId = session?.user?.id
+  useEffect(() => {
+    if (userId) identifyUser(userId)
+  }, [userId])
 
   const value = {
     session,

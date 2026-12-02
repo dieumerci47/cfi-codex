@@ -154,6 +154,7 @@ export function useCreateCollection() {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => ['course_created', { visibility: v.visibility, has_subject: Boolean(v.subject_id) }] },
     mutationFn: async ({ title, description, subject_id, visibility }) => {
       const { data, error } = await supabase
         .from('collections')
@@ -343,6 +344,7 @@ export function useToggleStar(collectionId) {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (starred) => [starred ? 'course_unstarred' : 'course_starred'] },
     mutationFn: async (starred) => {
       if (starred) {
         const { error } = await supabase
@@ -404,6 +406,7 @@ export function usePopularCollections() {
 export function useCreateResource(collectionId) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => [v.kind === 'youtube' ? 'course_video_added' : `course_${v.kind}_created`] },
     mutationFn: async ({ kind, name, parent_id, note_content, youtube_id }) => {
       const { data, error } = await supabase
         .from('resources')
@@ -432,6 +435,7 @@ export function useUploadFile(collectionId) {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: () => ['course_files_uploaded', { file_count: 1, mode: 'single' }] },
     mutationFn: async ({ file, parent_id }) => {
       // Chemin : <user_id>/<collection_id>/<timestamp>-<nom>
       const safeName = file.name.replace(/[^\w.\-]+/g, '_')
@@ -470,6 +474,7 @@ export function useUploadFiles(collectionId) {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => ['course_files_uploaded', { file_count: v.files?.length ?? 0, mode: 'files' }] },
     mutationFn: async ({ files, parent_id }) => {
       const results = []
       for (const file of files) {
@@ -516,6 +521,7 @@ export function useUploadFolder(collectionId) {
   const { user } = useAuth()
   const qc = useQueryClient()
   return useMutation({
+    meta: { track: (v) => ['course_files_uploaded', { file_count: v.files?.length ?? 0, mode: 'folder' }] },
     mutationFn: async ({ files, parent_id }) => {
       const list = Array.from(files ?? [])
       // Cache chemin-relatif -> id de dossier (la racine = le dossier courant)
