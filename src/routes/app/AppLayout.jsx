@@ -278,7 +278,7 @@ function AccountMenu({ variant = 'bar' }) {
     const ok = await confirm({
       title: 'Supprimer définitivement ton compte ?',
       description:
-        'Tes cours, posts, messages, statuts et abonnements seront effacés pour toujours. Cette action est irréversible.',
+        'Tes posts, messages, statuts et abonnements seront effacés pour toujours, ainsi que tes cours. Un cours que tu partages avec des éditeurs est transmis au plus ancien d’entre eux. Cette action est irréversible.',
       confirmLabel: 'Supprimer mon compte',
     })
     if (!ok) return
